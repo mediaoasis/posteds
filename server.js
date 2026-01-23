@@ -5132,7 +5132,7 @@ app.patch('/api/media/:id/use', authenticateToken, async (req, res) => {
 app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
 // Export the app for Vercel serverless
-module.exports = app;
+export default app;
 
 // Only start server if not in Vercel serverless environment
 if (process.env.VERCEL !== '1') {
