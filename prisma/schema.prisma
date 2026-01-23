@@ -1,0 +1,360 @@
+// Prisma schema for Posteds
+// Database: PostgreSQL
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String        @id @default(uuid())
+  username        String        @unique
+  passwordHash    String
+  email           String?       @unique // Optional email, but unique if provided
+  avatarStyle     String        @default("default") // Avatar color scheme
+  role            String        // 'admin' | 'user'
+  plan            String        @default("free") // 'free' | 'pro' | 'business' | 'enterprise'
+  credits         Int           @default(1000) // AI credits remaining
+  maxCredits      Int           @default(1000) // Max credits per month based on plan
+  creditsResetAt  DateTime?     // Last time credits were reset
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @default(now()) @updatedAt
+  sessions        Session[]
+  posts           Post[]
+  logs            Log[]
+  creditHistory   CreditTransaction[]
+  subscriptions   Subscription[]
+  brandDNA        BrandDNA[]
+  contentStrategies ContentStrategy[]
+  monetizationPlans MonetizationPlan[]
+  mediaAssets     MediaAsset[]
+  
+  @@index([email])
+  @@index([plan])
+  @@index([createdAt])
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  token     String   @unique
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  
+  @@index([userId])
+  @@index([token])
+}
+
+model Post {
+  id           String   @id @default(uuid())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId       String
+  platform     String   // 'facebook' | 'instagram' | 'twitter' | 'linkedin' | 'youtube'
+  content      String
+  imageUrl     String?
+  status       String   // 'draft' | 'scheduled' | 'published' | 'failed'
+  scheduledFor DateTime?
+  publishedAt  DateTime?
+  metadata     String?  // JSON string for platform-specific data
+  
+  // Platform response tracking
+  platformPostId      String?  // ID returned by the platform (Twitter ID, Facebook post ID, etc.)
+  platformResponse    String?  // JSON string of the full platform response
+  platformError       String?  // Error message if publication failed
+  publishAttempts     Int      @default(0) // Number of publish attempts
+  lastPublishAttempt  DateTime? // Last time we attempted to publish
+  
+  // Analytics fields
+  views        Int      @default(0)
+  likes        Int      @default(0)
+  shares       Int      @default(0)
+  comments     Int      @default(0)
+  engagement   Float    @default(0) // Calculated engagement rate
+  category     String?  // Content category for analytics grouping
+  
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now()) @updatedAt
+  
+  @@index([userId])
+  @@index([createdAt])
+  @@index([status])
+  @@index([category])
+  @@index([platformPostId])
+  @@index([platform])
+  @@index([scheduledFor])
+  @@index([userId, status, scheduledFor])
+  @@index([userId, platform])
+}
+
+model CreditTransaction {
+  id          String   @id @default(uuid())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  amount      Int      // Positive for additions, negative for deductions
+  action      String   // 'brand_dna', 'content_generation', 'image_generation', etc.
+  description String?
+  balanceBefore Int
+  balanceAfter  Int
+  createdAt   DateTime @default(now())
+  
+  @@index([userId])
+  @@index([createdAt])
+  @@index([action])
+  @@index([userId, createdAt])
+}
+
+model Subscription {
+  id              String   @id @default(uuid())
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId          String
+  plan            String   // 'free' | 'pro' | 'business' | 'enterprise'
+  status          String   // 'active' | 'cancelled' | 'expired' | 'trial'
+  stripeCustomerId String? @unique
+  stripeSubscriptionId String? @unique
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  cancelAtPeriodEnd  Boolean @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  @@index([userId])
+  @@index([status])
+}
+
+model PaymentTransaction {
+  id              String   @id @default(uuid())
+  userId          String
+  checkoutId      String   @unique // HyperPay checkout ID
+  paymentId       String?  // HyperPay payment ID after successful payment
+  plan            String   // 'pro' | 'business' | 'enterprise'
+  billingCycle    String   // 'monthly' | 'yearly'
+  amount          Float    // Amount in SAR
+  currency        String   @default("SAR")
+  status          String   // 'pending' | 'success' | 'failed' | 'cancelled'
+  paymentMethod   String?  // 'VISA' | 'MASTER' | 'MADA'
+  resultCode      String?  // HyperPay result code
+  resultDescription String?
+  metadata        String?  // JSON string for additional data
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  @@index([userId])
+  @@index([status])
+  @@index([checkoutId])
+  @@index([createdAt])
+}
+
+model Token {
+  id        String   @id @default(uuid())
+  type      String   // 'facebook' | 'instagram' | 'twitter'
+  value     String   // encrypted
+  expiresAt DateTime?
+  createdAt DateTime @default(now())
+}
+
+model Log {
+  id        String   @id @default(uuid())
+  user      User?    @relation(fields: [userId], references: [id])
+  userId    String?
+  action    String
+  details   String?
+  createdAt DateTime @default(now())
+  
+  @@index([userId])
+  @@index([createdAt])
+  @@index([action])
+  @@index([userId, createdAt])
+}
+
+model Config {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt
+  
+  @@index([key])
+}
+
+model BrandDNA {
+  id              String   @id @default(uuid())
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId          String
+  voice           String
+  personality     String   // JSON array of personality traits
+  contentPillars  String   // JSON array of content pillars
+  audienceType    String
+  writingStyle    String
+  inputData       String   // Original input used for analysis
+  isActive        Boolean  @default(true) // Current active DNA
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  @@index([userId])
+  @@index([isActive])
+  @@index([userId, isActive])
+  @@index([createdAt])
+}
+
+model ContentStrategy {
+  id                String   @id @default(uuid())
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId            String
+  dailyStrategy     String
+  platformFocus     String   // JSON array of platforms
+  suggestedHooks    String   // JSON array of hooks
+  recommendedMix    String   // JSON object with storytelling, authority, cta percentages
+  brandDNASnapshot  String   // JSON of the Brand DNA used to generate this strategy
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  @@index([userId])
+  @@index([isActive])
+  @@index([userId, isActive])
+  @@index([createdAt])
+}
+
+model MonetizationPlan {
+  id              String   @id @default(uuid())
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId          String
+  ideas           String   // JSON array of monetization ideas
+  dnaSnapshot     String   // JSON of the Brand DNA used
+  metricsSnapshot String   // JSON of metrics data used
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  @@index([userId])
+  @@index([isActive])
+  @@index([userId, isActive])
+  @@index([createdAt])
+}
+
+model EmailLog {
+  id          String   @id @default(uuid())
+  recipient   String   // Email address
+  subject     String   // Email subject
+  type        String   // 'post_published' | 'post_failed' | 'payment_confirmed' | etc
+  status      String   // 'sent' | 'failed'
+  messageId   String?  // Email message ID if sent successfully
+  error       String?  // Error message if failed
+  metadata    String?  // JSON metadata (post details, etc)
+  createdAt   DateTime @default(now())
+  
+  @@index([status])
+  @@index([type])
+  @@index([createdAt])
+  @@index([recipient])
+}
+
+model MediaAsset {
+  id          String   @id @default(uuid())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  filename    String   // Original filename
+  url         String   // Storage URL (local or cloud)
+  thumbnailUrl String? // Thumbnail for images/videos
+  type        String   // 'image' | 'video' | 'logo' | 'other'
+  mimeType    String   // image/jpeg, video/mp4, etc
+  size        Int      // File size in bytes
+  width       Int?     // Image/video width in pixels
+  height      Int?     // Image/video height in pixels
+  duration    Int?     // Video duration in seconds
+  tags        String?  // Comma-separated tags for categorization
+  source      String   @default("upload") // 'upload' | 'unsplash' | 'pexels'
+  sourceId    String?  // ID from stock photo provider
+  sourceUrl   String?  // Original URL from stock provider
+  isPublic    Boolean  @default(false) // Public share link
+  usageCount  Int      @default(0) // How many times used in posts
+  lastUsedAt  DateTime? // Last time used
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@index([userId])
+  @@index([type])
+  @@index([source])
+  @@index([createdAt])
+  @@index([tags])
+  @@index([userId, type])
+  @@index([userId, createdAt])
+  @@index([usageCount])
+}
+
+model PageContent {
+  id          String   @id @default(uuid())
+  pageId      String   // 'home' | 'faq' | 'contact' | 'policies' | 'languages'
+  section     String   // 'hero', 'features', 'pricing', 'question_1', etc.
+  contentKey  String   // 'title', 'description', 'cta_text', etc.
+  contentValue String  @db.Text // JSON or plain text content
+  contentType String   // 'text' | 'json' | 'html' | 'markdown'
+  language    String   @default("en")
+  isActive    Boolean  @default(true)
+  
+  // SEO fields
+  seoTitle       String?  // Page-specific SEO title
+  seoDescription String?  @db.Text // Meta description
+  seoKeywords    String?  @db.Text // Comma-separated keywords
+  seoOgImage     String?  // Open Graph image URL
+  seoOgType      String?  // 'website' | 'article'
+  seoTwitterCard String?  // 'summary' | 'summary_large_image'
+  seoNoindex     Boolean  @default(false) // Prevent search engine indexing
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@unique([pageId, section, contentKey, language])
+  @@index([pageId])
+  @@index([isActive])
+  @@index([language])
+  @@index([pageId, language])
+}
+
+model ContactForm {
+  id          String   @id @default(uuid())
+  name        String
+  email       String
+  subject     String?
+  message     String   @db.Text
+  phone       String?
+  company     String?
+  status      String   @default("new") // 'new' | 'read' | 'replied' | 'closed'
+  priority    String   @default("normal") // 'low' | 'normal' | 'high' | 'urgent'
+  notes       String?  @db.Text // Admin notes
+  ipAddress   String?
+  userAgent   String?
+  source      String   @default("website") // 'website' | 'api' | 'other'
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@index([status])
+  @@index([priority])
+  @@index([email])
+  @@index([createdAt])
+}
+
+model Newsletter {
+  id          String   @id @default(uuid())
+  email       String   @unique
+  name        String?
+  status      String   @default("active") // 'active' | 'unsubscribed' | 'bounced'
+  source      String   @default("footer") // 'footer' | 'popup' | 'landing_page'
+  ipAddress   String?
+  userAgent   String?
+  confirmedAt DateTime?
+  unsubscribedAt DateTime?
+  tags        String?  // Comma-separated tags for segmentation
+  metadata    String?  // JSON metadata
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@index([status])
+  @@index([email])
+  @@index([createdAt])
+  @@index([source])
+}
