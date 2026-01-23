@@ -34,6 +34,8 @@ credentials/
 !package-lock.json
 !tsconfig.json
 !eslint.config.json
+!vercel.json
 
 # Learning and documentation archives
 learning-docs/
+.vercel
