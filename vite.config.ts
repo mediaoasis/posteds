@@ -7,6 +7,10 @@ export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', '');
     const backendUrl = env.VITE_BACKEND_API_URL || 'http://localhost:3001';
     return {
+      resolve: {
+        extensions: ['.mjs', '.js', '.ts', '.jsx', '.tsx', '.json']
+      },
+      assetsInclude: ['**/*.json'],
       server: {
         port: 5173,
         host: '0.0.0.0',
