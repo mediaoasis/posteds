@@ -7,10 +7,6 @@ export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', '');
     const backendUrl = env.VITE_BACKEND_API_URL || 'http://localhost:3001';
     return {
-      resolve: {
-        extensions: ['.mjs', '.js', '.ts', '.jsx', '.tsx', '.json']
-      },
-      assetsInclude: ['**/*.json'],
       server: {
         port: 5173,
         host: '0.0.0.0',
@@ -46,21 +42,14 @@ export default defineConfig(({ mode }) => {
               'react-vendor': ['react', 'react-dom'],
               'icons': ['lucide-react'],
               'charts': ['recharts'],
-              'i18n': ['i18next', 'react-i18next', 'i18next-browser-languagedetector'],
+              'i18n': ['i18next', 'react-i18next', 'i18next-browser-languagedetector', 'i18next-http-backend'],
             },
           },
         },
         // Increase chunk size warning limit
         chunkSizeWarningLimit: 1000,
-        // Enable minification
-        minify: 'terser',
-        terserOptions: {
-          compress: {
-            drop_console: mode === 'production',
-            drop_debugger: mode === 'production',
-            pure_funcs: mode === 'production' ? ['console.log', 'console.info'] : [],
-          },
-        },
+        // Enable minification with esbuild (faster, no extra deps)
+        minify: 'esbuild',
         // Enable sourcemaps only in dev
         sourcemap: mode !== 'production',
         // Optimize CSS

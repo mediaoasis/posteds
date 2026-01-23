@@ -1,32 +1,18 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
+import HttpBackend from 'i18next-http-backend';
 
-// Import translation files
-import enTranslation from './locales/en/translation.json';
-import arTranslation from './locales/ar/translation.json';
-import esTranslation from './locales/es/translation.json';
-
-// Configure i18n
+// Configure i18n to load translations from public folder
 i18n
+  // Load translations from server
+  .use(HttpBackend)
   // Detect user language
   .use(LanguageDetector)
   // Pass the i18n instance to react-i18next
   .use(initReactI18next)
   // Initialize i18next
   .init({
-    resources: {
-      en: {
-        translation: enTranslation
-      },
-      ar: {
-        translation: arTranslation
-      },
-      es: {
-        translation: esTranslation
-      }
-    },
-    // Default language
     fallbackLng: 'en',
     // Supported languages
     supportedLngs: ['en', 'ar', 'es'],
@@ -44,6 +30,11 @@ i18n
       caches: ['localStorage'],
       // LocalStorage key
       lookupLocalStorage: 'posteds_language'
+    },
+
+    // Load translations from public folder
+    backend: {
+      loadPath: '/locales/{{lng}}/{{ns}}.json',
     },
 
     interpolation: {
