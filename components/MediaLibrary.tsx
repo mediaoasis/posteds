@@ -55,11 +55,50 @@ const MediaLibrary: React.FC<MediaLibraryProps> = ({
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Fallback copy function that works without HTTPS
+  const copyToClipboard = async (text: string): Promise<boolean> => {
+    // Try modern Clipboard API first (works on HTTPS/localhost)
+    if (typeof navigator !== 'undefined' && navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (err) {
+        console.log('Clipboard API failed, using fallback');
+      }
+    }
+    
+    // Fallback method for HTTP
+    const textArea = document.createElement('textarea');
+    textArea.value = text;
+    textArea.style.position = 'fixed';
+    textArea.style.left = '-999999px';
+    textArea.style.top = '-999999px';
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+    
+    try {
+      document.execCommand('copy');
+      textArea.remove();
+      return true;
+    } catch (err) {
+      console.error('Fallback copy failed:', err);
+      textArea.remove();
+      return false;
+    }
+  };
+
   // Handle using an asset
   const handleUseAsset = async (asset: MediaAsset) => {
     try {
-      // Copy URL to clipboard
-      await navigator.clipboard.writeText(window.location.origin + asset.url);
+      // Copy URL to clipboard with fallback
+      const url = window.location.origin + asset.url;
+      const copied = await copyToClipboard(url);
+      
+      if (!copied) {
+        onAction('Could not copy URL. Please copy manually: ' + url, 'info');
+        return;
+      }
       
       // Update usage count
       const authData = JSON.parse(localStorage.getItem('posteds_auth') || '{}');

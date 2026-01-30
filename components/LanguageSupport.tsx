@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Globe, CheckCircle, Zap, Users, TrendingUp, Loader2 } from 'lucide-react';
 import DynamicHeader from './DynamicHeader';
 import SEO from './SEO';
-import { getSEOConfig } from '../config/seo.config';
+import { getSEOConfig, getSEOConfigSync, PageSEO } from '../config/seo.config';
 
 interface LanguageSupportProps {
   onBack: () => void;
@@ -21,7 +21,11 @@ const LanguageSupport: React.FC<LanguageSupportProps> = ({ onBack, isAuthenticat
   const { i18n } = useTranslation();
   const [content, setContent] = useState<PageContent>({});
   const [loading, setLoading] = useState(true);
-  const seo = getSEOConfig('languages');
+  const [seo, setSeo] = useState<PageSEO>(getSEOConfigSync('languages'));
+
+  useEffect(() => {
+    getSEOConfig('languages', i18n.language).then(setSeo);
+  }, [i18n.language]);
 
   useEffect(() => {
     const fetchPageContent = async () => {

@@ -9,18 +9,39 @@ export const getBackendUrl = (): string => {
   try {
     // For browser environment with Vite
     if (typeof import.meta !== 'undefined' && import.meta.env) {
-      return import.meta.env.VITE_BACKEND_API_URL || 'http://localhost:3001';
+      const viteUrl = import.meta.env.VITE_BACKEND_API_URL;
+      // If explicitly set to empty string, use relative path (same origin)
+      if (viteUrl === '') {
+        return '';
+      }
+      // If defined and not empty, use it
+      if (viteUrl) {
+        return viteUrl;
+      }
+      // If undefined, fall through to next check
     }
     
     // For server environment
     if (typeof process !== 'undefined' && process.env) {
-      return process.env.VITE_BACKEND_API_URL || process.env.BACKEND_API_URL || 'http://localhost:3001';
+      const backendUrl = process.env.VITE_BACKEND_API_URL || process.env.BACKEND_API_URL;
+      if (backendUrl === '') {
+        return '';
+      }
+      if (backendUrl) {
+        return backendUrl;
+      }
     }
   } catch (error) {
-    // If there's any error accessing environment variables, use fallback
+    // If there's any error accessing environment variables, log and use relative URLs
+    console.warn('Error accessing environment variables:', error);
   }
   
-  // Default fallback
+  // In production, always use relative URLs (empty string) as safe default
+  if (typeof window !== 'undefined' && window.location.origin.includes('posteds.net')) {
+    return '';
+  }
+  
+  // Default fallback for local development
   return 'http://localhost:3001';
 };
 

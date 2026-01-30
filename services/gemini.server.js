@@ -993,8 +993,27 @@ export async function createPost({ userId, platform, content, imageUrl, status, 
   }
 }
 
+// Lightweight function for dashboard - only essential fields
+export async function getDashboardStats(userId) {
+  // Fetch only the minimal fields needed for dashboard statistics
+  const posts = await prisma.post.findMany({ 
+    where: { userId },
+    select: {
+      id: true,
+      platform: true,
+      status: true,
+      createdAt: true,
+      content: true  // Needed for recent posts preview
+    },
+    orderBy: { createdAt: 'desc' }
+  });
+  
+  return posts; // Return minimal data - no truncation needed
+}
+
+// Full function for detailed post views (Platform Responses, etc.)
 export async function getUserPosts(userId, limit = 100, skip = 0) {
-  return await prisma.post.findMany({ 
+  const posts = await prisma.post.findMany({ 
     where: { userId },
     select: {
       id: true,
@@ -1025,6 +1044,24 @@ export async function getUserPosts(userId, limit = 100, skip = 0) {
     orderBy: { createdAt: 'desc' },
     take: limit,
     skip: skip
+  });
+  
+  // Optimize payload: exclude base64 data, truncate large text fields
+  return posts.map(post => {
+    // Determine if imageUrl is base64 data (starts with 'data:' or is very long)
+    const isBase64Image = post.imageUrl && (post.imageUrl.startsWith('data:') || post.imageUrl.length > 500);
+    
+    return {
+      ...post,
+      // Truncate very long content for list view (keep first 500 chars)
+      content: post.content?.length > 500 ? post.content.substring(0, 500) + '...' : post.content,
+      // Exclude base64 images entirely - only return actual URLs (http/https)
+      // This prevents huge payloads and broken truncated base64
+      imageUrl: isBase64Image ? null : post.imageUrl,
+      // Truncate large platform responses
+      platformResponse: post.platformResponse?.length > 1000 ? post.platformResponse.substring(0, 1000) + '...' : post.platformResponse,
+      platformError: post.platformError?.length > 500 ? post.platformError.substring(0, 500) + '...' : post.platformError
+    };
   });
 }
 

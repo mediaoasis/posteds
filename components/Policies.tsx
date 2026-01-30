@@ -4,7 +4,7 @@ import { ArrowLeft, Shield, FileText, Lock, Loader2, Cookie, CheckCircle, AlertT
 import DynamicHeader from './DynamicHeader';
 import DynamicFooter from './DynamicFooter';
 import SEO from './SEO';
-import { getSEOConfig } from '../config/seo.config';
+import { getSEOConfig, getSEOConfigSync, PageSEO } from '../config/seo.config';
 
 interface PoliciesProps {
   onBack: () => void;
@@ -27,7 +27,12 @@ const Policies: React.FC<PoliciesProps> = ({ onBack, policyType, onNavigate, isA
   );
   const [content, setContent] = useState<PageContent>({});
   const [loading, setLoading] = useState(true);
-  const seo = getSEOConfig(activePolicy);
+  const [seo, setSeo] = useState<PageSEO>(getSEOConfigSync(policyType || 'terms'));
+
+  // Fetch SEO config asynchronously
+  useEffect(() => {
+    getSEOConfig(activePolicy, i18n.language).then(setSeo);
+  }, [activePolicy, i18n.language]);
 
   useEffect(() => {
     if (policyType) {
@@ -53,14 +58,19 @@ const Policies: React.FC<PoliciesProps> = ({ onBack, policyType, onNavigate, isA
               contentMap[item.section] = {};
             }
             
-            if (item.contentType === 'json') {
+            // Try to parse JSON if contentType is 'json' OR if value looks like JSON
+            const valueStr = item.contentValue;
+            const looksLikeJson = typeof valueStr === 'string' && 
+              (valueStr.trim().startsWith('[') || valueStr.trim().startsWith('{'));
+            
+            if (item.contentType === 'json' || looksLikeJson) {
               try {
-                contentMap[item.section][item.contentKey] = JSON.parse(item.contentValue);
+                contentMap[item.section][item.contentKey] = JSON.parse(valueStr);
               } catch {
-                contentMap[item.section][item.contentKey] = item.contentValue;
+                contentMap[item.section][item.contentKey] = valueStr;
               }
             } else {
-              contentMap[item.section][item.contentKey] = item.contentValue;
+              contentMap[item.section][item.contentKey] = valueStr;
             }
           });
           
@@ -78,14 +88,19 @@ const Policies: React.FC<PoliciesProps> = ({ onBack, policyType, onNavigate, isA
                 contentMap[item.section] = {};
               }
               
-              if (item.contentType === 'json') {
+              // Try to parse JSON if contentType is 'json' OR if value looks like JSON
+              const valueStr = item.contentValue;
+              const looksLikeJson = typeof valueStr === 'string' && 
+                (valueStr.trim().startsWith('[') || valueStr.trim().startsWith('{'));
+              
+              if (item.contentType === 'json' || looksLikeJson) {
                 try {
-                  contentMap[item.section][item.contentKey] = JSON.parse(item.contentValue);
+                  contentMap[item.section][item.contentKey] = JSON.parse(valueStr);
                 } catch {
-                  contentMap[item.section][item.contentKey] = item.contentValue;
+                  contentMap[item.section][item.contentKey] = valueStr;
                 }
               } else {
-                contentMap[item.section][item.contentKey] = item.contentValue;
+                contentMap[item.section][item.contentKey] = valueStr;
               }
             });
             

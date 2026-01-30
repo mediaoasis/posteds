@@ -41,17 +41,23 @@ const DynamicHeader: React.FC<DynamicHeaderProps> = ({ onGetStarted, isAuthentic
       c => c.section === section && c.contentKey === key
     );
     if (!item) return fallback;
-    if (item.contentType === 'json') {
+    
+    // Try to parse JSON if contentType is 'json' OR if value looks like JSON
+    const valueStr = item.contentValue;
+    const looksLikeJson = typeof valueStr === 'string' && 
+      (valueStr.trim().startsWith('[') || valueStr.trim().startsWith('{'));
+    
+    if (item.contentType === 'json' || looksLikeJson) {
       try {
-        const parsed = JSON.parse(item.contentValue);
+        const parsed = JSON.parse(valueStr);
         console.log(`✅ Parsed ${section}.${key}:`, parsed);
         return parsed;
       } catch (e) {
-        console.error(`❌ Failed to parse ${section}.${key}:`, e);
+        console.error(`❌ Failed to parse ${section}.${key}:`, e, 'Value:', valueStr);
         return fallback;
       }
     }
-    return item.contentValue;
+    return valueStr;
   };
 
   useEffect(() => {
@@ -99,7 +105,17 @@ const DynamicHeader: React.FC<DynamicHeaderProps> = ({ onGetStarted, isAuthentic
   const primaryColor = themeColors.primaryHex;
   const secondaryColor = themeColors.secondaryHex;
   
-  const navItems: NavItem[] = getContent('navigation', 'nav_items', []);
+  const navItemsRaw = getContent('navigation', 'nav_items', []);
+  
+  // Debug the raw value
+  console.log('🔍 Navigation items raw:', navItemsRaw);
+  console.log('🔍 Type check:', typeof navItemsRaw, Array.isArray(navItemsRaw));
+  
+  // Ensure navItems is always an array
+  const navItems: NavItem[] = Array.isArray(navItemsRaw) ? navItemsRaw : [];
+  
+  console.log('🔍 Navigation items (array):', navItems, 'Length:', navItems.length);
+  
   const ctaText = getContent('navigation', 'cta_button_text', 'Get Started');
   const ctaLink = getContent('navigation', 'cta_button_link', '/signup');
   const stickyEnabled = getContent('settings', 'sticky_header', 'true') === 'true';
@@ -107,7 +123,6 @@ const DynamicHeader: React.FC<DynamicHeaderProps> = ({ onGetStarted, isAuthentic
   const showNotifications = getContent('settings', 'show_notifications', 'true') === 'true';
 
   // Debug navigation items
-  console.log('🔍 Navigation items:', navItems);
   console.log(`🎨 Theme for ${roleDisplayName}:`, { primary: primaryColor, secondary: secondaryColor });
 
   if (loading) {

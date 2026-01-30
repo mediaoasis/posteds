@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowLeft, Mail, MessageSquare, Phone, MapPin, Send, CheckCircle, Loader2 } from 'lucide-react';
 import SEO from './SEO';
-import { getSEOConfig } from '../config/seo.config';
+import { getSEOConfig, getSEOConfigSync, PageSEO } from '../config/seo.config';
 
 interface ContactUsProps {
   onBack: () => void;
@@ -27,7 +27,11 @@ const ContactUs: React.FC<ContactUsProps> = ({ onBack, onNavigate, isAuthenticat
   const [loading, setLoading] = useState(false);
   const [content, setContent] = useState<PageContent>({});
   const [contentLoading, setContentLoading] = useState(true);
-  const seo = getSEOConfig('contact');
+  const [seo, setSeo] = useState<PageSEO>(getSEOConfigSync('contact'));
+
+  useEffect(() => {
+    getSEOConfig('contact', 'en').then(setSeo);
+  }, []);
 
   useEffect(() => {
     const fetchPageContent = async () => {

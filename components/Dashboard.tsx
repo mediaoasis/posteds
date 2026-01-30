@@ -97,11 +97,23 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, hasDNA, auth, userPla
         headers['Authorization'] = `Bearer ${authData.token}`;
       }
       
-      const response = await fetch('/api/posts', { 
+      // Use lightweight dashboard stats endpoint for faster loading
+      const response = await fetch('/api/dashboard/stats', { 
         headers,
-        cache: 'no-store' // More aggressive - bypass cache entirely
+        cache: 'no-store'
       });
-      if (!response.ok) throw new Error('Failed to fetch posts');
+      
+      // Handle authentication errors
+      if (response.status === 401) {
+        console.error('Authentication failed - clearing auth data');
+        localStorage.removeItem('posteds_auth');
+        window.location.href = '/login';
+        return;
+      }
+      
+      if (!response.ok) {
+        throw new Error(`Failed to fetch posts: ${response.status} ${response.statusText}`);
+      }
       
       const posts = await response.json();
       
@@ -120,6 +132,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, hasDNA, auth, userPla
       const normalizedPosts = posts.map((post: any) => ({
         ...post,
         normalizedPlatform: normalizePlatform(post.platform)
+        // imageUrl filtering now handled server-side (base64 excluded)
       }));
       
       // Calculate statistics

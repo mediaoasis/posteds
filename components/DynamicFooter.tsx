@@ -72,14 +72,20 @@ const DynamicFooter: React.FC<DynamicFooterProps> = ({ onNavigate }) => {
       c => c.section === section && c.contentKey === key
     );
     if (!item) return fallback;
-    if (item.contentType === 'json') {
+    
+    // Try to parse JSON if contentType is 'json' OR if value looks like JSON
+    const valueStr = item.contentValue;
+    const looksLikeJson = typeof valueStr === 'string' && 
+      (valueStr.trim().startsWith('[') || valueStr.trim().startsWith('{'));
+    
+    if (item.contentType === 'json' || looksLikeJson) {
       try {
-        return JSON.parse(item.contentValue);
+        return JSON.parse(valueStr);
       } catch {
         return fallback;
       }
     }
-    return item.contentValue;
+    return valueStr;
   };
 
   useEffect(() => {
@@ -214,11 +220,23 @@ const DynamicFooter: React.FC<DynamicFooterProps> = ({ onNavigate }) => {
   const companyEmail = getContent('company', 'email', '');
   const phone = getContent('company', 'phone', '');
   const address = getContent('company', 'address', '');
-  const productLinks: FooterLink[] = getContent('links', 'product_links', []);
-  const companyLinks: FooterLink[] = getContent('links', 'company_links', []);
-  const resourceLinks: FooterLink[] = getContent('links', 'resource_links', []);
-  const legalLinks: FooterLink[] = getContent('links', 'legal_links', []);
-  const socialLinks: SocialLink[] = getContent('social', 'social_links', []);
+  
+  // Ensure all link arrays are actually arrays
+  const productLinksRaw = getContent('links', 'product_links', []);
+  const productLinks: FooterLink[] = Array.isArray(productLinksRaw) ? productLinksRaw : [];
+  
+  const companyLinksRaw = getContent('links', 'company_links', []);
+  const companyLinks: FooterLink[] = Array.isArray(companyLinksRaw) ? companyLinksRaw : [];
+  
+  const resourceLinksRaw = getContent('links', 'resource_links', []);
+  const resourceLinks: FooterLink[] = Array.isArray(resourceLinksRaw) ? resourceLinksRaw : [];
+  
+  const legalLinksRaw = getContent('links', 'legal_links', []);
+  const legalLinks: FooterLink[] = Array.isArray(legalLinksRaw) ? legalLinksRaw : [];
+  
+  const socialLinksRaw = getContent('social', 'social_links', []);
+  const socialLinks: SocialLink[] = Array.isArray(socialLinksRaw) ? socialLinksRaw : [];
+  
   const newsletterTitle = getContent('newsletter', 'newsletter_title', 'Stay Updated');
   const newsletterDesc = getContent('newsletter', 'newsletter_description', '');
   const newsletterPlaceholder = getContent('newsletter', 'newsletter_placeholder', 'Enter your email');

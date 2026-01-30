@@ -75,30 +75,83 @@ const upload = multer({
   }
 });
 
-// In-memory cache for Config table
-const configCache = new Map();
-let configCacheTime = 0;
-const CONFIG_CACHE_TTL = 60000; // 1 minute cache
+// In-memory cache for Config table and public content
+const cacheManager = {
+  config: new Map(),
+  configTime: 0,
+  configTTL: 60000, // 1 minute
+  
+  pageContent: new Map(), // key: pageId_language
+  pageTTL: 300000, // 5 minutes
+  
+  seo: new Map(), // key: pageId_language  
+  seoTTL: 300000, // 5 minutes
+  
+  pricing: new Map(), // key: language
+  pricingTTL: 300000, // 5 minutes
+  
+  twitterCreds: { data: null, timestamp: 0 },
+  twitterCredsTTL: 300000 // 5 minutes
+};
 
-// Cache for Twitter credentials (5 min TTL)
-const twitterCredsCache = { data: null, timestamp: 0 };
-const TWITTER_CREDS_TTL = 300000; // 5 minutes
+// Helper functions for page content caching
+function getCachedPageContent(pageId, language) {
+  const key = `${pageId}_${language}`;
+  const cached = cacheManager.pageContent.get(key);
+  if (cached && (Date.now() - cached.timestamp) < cacheManager.pageTTL) {
+    return cached.data;
+  }
+  return null;
+}
+
+function setCachedPageContent(pageId, language, data) {
+  const key = `${pageId}_${language}`;
+  cacheManager.pageContent.set(key, { data, timestamp: Date.now() });
+}
+
+// Helper functions for SEO caching
+function getCachedSEO(pageId, language) {
+  const key = `${pageId}_${language}`;
+  const cached = cacheManager.seo.get(key);
+  if (cached && (Date.now() - cached.timestamp) < cacheManager.seoTTL) {
+    return cached.data;
+  }
+  return null;
+}
+
+function setCachedSEO(pageId, language, data) {
+  const key = `${pageId}_${language}`;
+  cacheManager.seo.set(key, { data, timestamp: Date.now() });
+}
+
+// Helper functions for pricing caching
+function getCachedPricing(language) {
+  const cached = cacheManager.pricing.get(language);
+  if (cached && (Date.now() - cached.timestamp) < cacheManager.pricingTTL) {
+    return cached.data;
+  }
+  return null;
+}
+
+function setCachedPricing(language, data) {
+  cacheManager.pricing.set(language, { data, timestamp: Date.now() });
+}
 
 // Function to get config with caching
 async function getCachedConfig(key) {
   const now = Date.now();
-  if (now - configCacheTime > CONFIG_CACHE_TTL) {
-    configCache.clear();
-    configCacheTime = now;
+  if (now - cacheManager.configTime > cacheManager.configTTL) {
+    cacheManager.config.clear();
+    cacheManager.configTime = now;
   }
   
-  if (configCache.has(key)) {
-    return configCache.get(key);
+  if (cacheManager.config.has(key)) {
+    return cacheManager.config.get(key);
   }
   
   const config = await prisma.config.findUnique({ where: { key } });
   if (config) {
-    configCache.set(key, config.value);
+    cacheManager.config.set(key, config.value);
     return config.value;
   }
   return null;
@@ -106,19 +159,25 @@ async function getCachedConfig(key) {
 
 // Function to invalidate specific cache key
 function invalidateConfigCache(key) {
-  configCache.delete(key);
+  cacheManager.config.delete(key);
   // Also invalidate Twitter creds cache if Twitter-related
   if (key.startsWith('x_') || key.startsWith('twitter_')) {
-    twitterCredsCache.data = null;
-    twitterCredsCache.timestamp = 0;
+    cacheManager.twitterCreds.data = null;
+    cacheManager.twitterCreds.timestamp = 0;
+  }
+  // Clear content caches if content-related
+  if (key.includes('page') || key.includes('seo')) {
+    cacheManager.pageContent.clear();
+    cacheManager.seo.clear();
+    cacheManager.pricing.clear();
   }
 }
 
 // Fast Twitter credentials fetch with caching
 async function getTwitterCredentials() {
   const now = Date.now();
-  if (twitterCredsCache.data && (now - twitterCredsCache.timestamp) < TWITTER_CREDS_TTL) {
-    return twitterCredsCache.data;
+  if (cacheManager.twitterCreds.data && (now - cacheManager.twitterCreds.timestamp) < cacheManager.twitterCredsTTL) {
+    return cacheManager.twitterCreds.data;
   }
   
   const configs = await prisma.config.findMany({
@@ -134,8 +193,8 @@ async function getTwitterCredentials() {
   });
   
   const creds = Object.fromEntries(configs.map(c => [c.key, c.value]));
-  twitterCredsCache.data = creds;
-  twitterCredsCache.timestamp = now;
+  cacheManager.twitterCreds.data = creds;
+  cacheManager.twitterCreds.timestamp = now;
   return creds;
 }
 
@@ -2234,6 +2293,23 @@ app.get('/api/posts/:userId', authenticateToken, async (req, res) => {
   }
 });
 
+// GET lightweight dashboard stats (minimal data for fast loading)
+app.get('/api/dashboard/stats', authenticateToken, async (req, res) => {
+  try {
+    // Prevent caching
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    
+    // Fetch only minimal fields for dashboard stats
+    const result = await geminiServer.getDashboardStats(req.user.id);
+    res.json(result);
+  } catch (error) {
+    console.error('Error fetching dashboard stats:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // GET user's own posts (for regular users in dashboard)
 app.get('/api/posts', authenticateToken, async (req, res) => {
   try {
@@ -2242,7 +2318,8 @@ app.get('/api/posts', authenticateToken, async (req, res) => {
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('Expires', '0');
     
-    const limit = parseInt(req.query.limit) || 100;
+    // Reduce default limit for better performance
+    const limit = parseInt(req.query.limit) || 50; // Reduced from 100 to 50
     const skip = parseInt(req.query.skip) || 0;
     const result = await geminiServer.getUserPosts(req.user.id, limit, skip);
     res.json(result);
@@ -4034,12 +4111,20 @@ app.get('/api/stats', authenticateToken, requireAdmin, async (req, res) => {
 
 // Page Content Management endpoints
 
-// PUBLIC endpoint for fetching page content (no auth required)
+// PUBLIC endpoint for fetching page content (no auth required) - WITH CACHING
 app.get('/api/pages/:pageId', async (req, res) => {
   try {
     const { pageId } = req.params;
     const { language = 'en' } = req.query;
     const normalizedLang = normalizeLanguage(language);
+    
+    // Check cache first
+    const cached = getCachedPageContent(pageId, normalizedLang);
+    if (cached) {
+      console.log(`[PUBLIC] Serving cached content for page: ${pageId}, language: ${normalizedLang}`);
+      res.setHeader('X-Cache', 'HIT');
+      return res.json(cached);
+    }
     
     console.log(`[PUBLIC] Fetching content for page: ${pageId}, language: ${language} (normalized: ${normalizedLang})`);
     
@@ -4049,6 +4134,15 @@ app.get('/api/pages/:pageId', async (req, res) => {
         language: normalizedLang,
         isActive: true
       },
+      select: {
+        id: true,
+        pageId: true,
+        section: true,
+        contentKey: true,
+        contentValue: true,
+        language: true
+        // Exclude metadata fields for faster query
+      },
       orderBy: [
         { section: 'asc' },
         { contentKey: 'asc' }
@@ -4056,6 +4150,10 @@ app.get('/api/pages/:pageId', async (req, res) => {
     });
     
     console.log(`[PUBLIC] Found ${content.length} content items for page: ${pageId}`);
+    
+    // Cache the result
+    setCachedPageContent(pageId, normalizedLang, content);
+    res.setHeader('X-Cache', 'MISS');
     res.json(content);
   } catch (error) {
     console.error('Error fetching page content:', error);
@@ -4344,11 +4442,19 @@ app.post('/api/admin/seo/:pageId', authenticateToken, requireAdmin, async (req, 
   }
 });
 
-// Get SEO data for frontend (public)
+// Get SEO data for frontend (public) - WITH CACHING
 app.get('/api/seo/:pageId', async (req, res) => {
   try {
     const { pageId } = req.params;
     const language = normalizeLanguage(req.query.language || 'en');
+    
+    // Check cache first
+    const cached = getCachedSEO(pageId, language);
+    if (cached) {
+      console.log(`[PUBLIC SEO] Serving cached SEO for page: ${pageId}, language: ${language}`);
+      res.setHeader('X-Cache', 'HIT');
+      return res.json(cached);
+    }
     
     // Try to get language-specific SEO first, fallback to English
     let seoContent = await prisma.pageContent.findFirst({
@@ -4394,6 +4500,9 @@ app.get('/api/seo/:pageId', async (req, res) => {
       return res.status(404).json({ error: 'No SEO data found for this page' });
     }
     
+    // Cache the result
+    setCachedSEO(pageId, language, seoContent);
+    res.setHeader('X-Cache', 'MISS');
     res.json(seoContent);
   } catch (error) {
     console.error('Error fetching SEO data:', error);

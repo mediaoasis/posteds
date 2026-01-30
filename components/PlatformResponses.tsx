@@ -453,13 +453,14 @@ const PlatformResponses: React.FC<PlatformResponsesProps> = ({ onAction, auth })
                   </p>
                 </div>
 
-                {/* Image Preview */}
+                {/* Image Preview - server excludes base64, only sends valid URLs */}
                 {response.imageUrl && (
                   <div className="mb-4">
                     <img 
                       src={response.imageUrl} 
                       alt="Post image" 
                       className="w-32 h-32 object-cover rounded-lg border border-slate-200 shadow-sm"
+                      loading="lazy"
                       onError={(e) => {
                         // Hide image if it fails to load
                         (e.target as HTMLImageElement).style.display = 'none';
