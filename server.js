@@ -281,6 +281,86 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
+// Cache clear endpoint for CI/CD
+app.post('/api/cache/clear', async (req, res) => {
+  try {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const token = authHeader.substring(7);
+    const session = await prisma.session.findUnique({
+      where: { token },
+      include: { user: true }
+    });
+
+    if (!session || session.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Forbidden: Admin access required' });
+    }
+
+    // Clear all caches
+    cacheManager.pageContent.clear();
+    cacheManager.seo.clear();
+    cacheManager.pricing.clear();
+    
+    res.json({
+      success: true,
+      message: 'All caches cleared',
+      timestamp: new Date().toISOString()
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Server metrics endpoint
+app.get('/api/metrics', async (req, res) => {
+  try {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const token = authHeader.substring(7);
+    const session = await prisma.session.findUnique({
+      where: { token },
+      include: { user: true }
+    });
+
+    if (!session || session.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Forbidden: Admin access required' });
+    }
+
+    const memUsage = process.memoryUsage();
+    const uptime = process.uptime();
+    
+    res.json({
+      success: true,
+      metrics: {
+        memory: {
+          heapUsed: Math.round(memUsage.heapUsed / 1024 / 1024) + ' MB',
+          heapTotal: Math.round(memUsage.heapTotal / 1024 / 1024) + ' MB',
+          external: Math.round(memUsage.external / 1024 / 1024) + ' MB',
+          rss: Math.round(memUsage.rss / 1024 / 1024) + ' MB'
+        },
+        uptime: {
+          seconds: uptime,
+          formatted: `${Math.floor(uptime / 3600)}h ${Math.floor((uptime % 3600) / 60)}m`
+        },
+        cache: {
+          pageContent: cacheManager.pageContent.size,
+          seo: cacheManager.seo.size,
+          pricing: cacheManager.pricing.size
+        },
+        timestamp: new Date().toISOString()
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Swagger UI setup - accessible at /api-docs
 app.use('/api-docs', swaggerUi.serve);
 app.get('/api-docs', swaggerUi.setup(swaggerSpec, {
