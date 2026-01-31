@@ -4362,6 +4362,10 @@ app.post('/api/admin/pages', authenticateToken, requireAdmin, async (req, res) =
       }
     });
     
+    // Clear page content cache
+    cacheManager.pageContent.clear();
+    console.log('✨ Page content cache cleared after creation');
+    
     res.json(content);
   } catch (error) {
     console.error('Error creating page content:', error);
@@ -4385,6 +4389,10 @@ app.put('/api/admin/pages/:id', authenticateToken, requireAdmin, async (req, res
       data: updateData
     });
     
+    // Clear page content cache to reflect changes immediately
+    cacheManager.pageContent.clear();
+    console.log('✨ Page content cache cleared after update');
+    
     res.json(content);
   } catch (error) {
     console.error('Error updating page content:', error);
@@ -4400,6 +4408,10 @@ app.delete('/api/admin/pages/:id', authenticateToken, requireAdmin, async (req, 
     await prisma.pageContent.delete({
       where: { id }
     });
+    
+    // Clear page content cache
+    cacheManager.pageContent.clear();
+    console.log('✨ Page content cache cleared after deletion');
     
     res.json({ message: 'Content deleted successfully' });
   } catch (error) {
