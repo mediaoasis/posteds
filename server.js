@@ -4308,6 +4308,40 @@ app.get('/api/admin/pages/:pageId/:section', authenticateToken, requireAdmin, as
   }
 });
 
+// Upload image to Cloudinary (for logo upload, etc.)
+app.post('/api/upload', authenticateToken, upload.single('image'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'No file uploaded' });
+    }
+
+    // Read the uploaded file
+    const filePath = req.file.path;
+    const fileBuffer = await fs.readFile(filePath);
+    const base64Image = `data:${req.file.mimetype};base64,${fileBuffer.toString('base64')}`;
+
+    // Upload to Cloudinary
+    const { uploadToCloudinary } = await import('./services/cloudinaryUpload.js');
+    const cloudinaryUrl = await uploadToCloudinary(base64Image);
+
+    // Delete the local file
+    await fs.unlink(filePath);
+
+    res.json({ url: cloudinaryUrl });
+  } catch (error) {
+    console.error('Error uploading image:', error);
+    // Try to clean up the file if it exists
+    if (req.file?.path) {
+      try {
+        await fs.unlink(req.file.path);
+      } catch (unlinkError) {
+        console.error('Error deleting temp file:', unlinkError);
+      }
+    }
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Create new page content
 app.post('/api/admin/pages', authenticateToken, requireAdmin, async (req, res) => {
   try {
