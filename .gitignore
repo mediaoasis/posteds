@@ -43,6 +43,19 @@ DEPLOY_SERVER.md
 *_deploy*
 posteds-deploy.tar.gz
 
+# Uploads directory (user-generated content)
+uploads/
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.mov
+*.mp4
+*.webp
+!public/**/*.png
+!public/**/*.jpg
+!public/**/*.svg
+
 # Database files
 *.sql
 *.db
