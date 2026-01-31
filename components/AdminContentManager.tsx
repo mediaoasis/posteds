@@ -160,9 +160,23 @@ const AdminContentManager: React.FC = () => {
 
       const updated = await response.json();
       setContent(content.map(item => item.id === id ? updated : item));
-      setSuccess('Content updated successfully');
+      setSuccess('Content updated successfully! Refreshing cache...');
       setEditingId(null);
-      setTimeout(() => setSuccess(''), 3000);
+      
+      // Clear service worker cache to force reload
+      if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({
+          type: 'CLEAR_CACHE'
+        });
+      }
+      
+      setTimeout(() => {
+        setSuccess('');
+        // Force reload header content by clearing browser cache for header API
+        fetch(`/api/pages/header?language=en&t=${Date.now()}`)
+          .then(() => console.log('Header cache cleared'))
+          .catch(() => {});
+      }, 2000);
     } catch (err: any) {
       setError(err.message);
       console.error('Error updating content:', err);
@@ -654,12 +668,16 @@ const AdminContentManager: React.FC = () => {
                                       </span>
                                     )}
                                   </div>
-                                  {editValue && editValue.startsWith('http') && (
-                                    <div className="relative w-32 h-32 border-2 border-gray-200 rounded-lg overflow-hidden">
+                                  {editValue && (editValue.startsWith('http') || editValue.startsWith('/')) && (
+                                    <div className="relative w-32 h-32 border-2 border-gray-200 rounded-lg overflow-hidden bg-white p-2">
                                       <img
                                         src={editValue}
                                         alt="Logo preview"
                                         className="w-full h-full object-contain"
+                                        onError={(e) => {
+                                          console.error('Failed to load image:', editValue);
+                                          (e.target as HTMLImageElement).src = '/logo.png';
+                                        }}
                                       />
                                     </div>
                                   )}
@@ -679,13 +697,17 @@ const AdminContentManager: React.FC = () => {
                             </div>
                           ) : (
                             <div className="bg-gray-50 rounded-lg p-4 mt-2">
-                              {item.contentKey === 'logo_url' && item.contentValue.startsWith('http') ? (
+                              {item.contentKey === 'logo_url' && (item.contentValue.startsWith('http') || item.contentValue.startsWith('/')) ? (
                                 <div className="flex items-center gap-4">
-                                  <div className="w-24 h-24 border-2 border-gray-200 rounded-lg overflow-hidden bg-white">
+                                  <div className="w-24 h-24 border-2 border-gray-200 rounded-lg overflow-hidden bg-white p-2">
                                     <img
                                       src={item.contentValue}
                                       alt="Logo"
                                       className="w-full h-full object-contain"
+                                      onError={(e) => {
+                                        console.error('Failed to load logo:', item.contentValue);
+                                        (e.target as HTMLImageElement).src = '/logo.png';
+                                      }}
                                     />
                                   </div>
                                   <div className="flex-1">

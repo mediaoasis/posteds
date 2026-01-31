@@ -1,0 +1,4 @@
+CREATE DATABASE posteds;
+CREATE USER posteds_user WITH ENCRYPTED PASSWORD 'Posteds@2026';
+GRANT ALL PRIVILEGES ON DATABASE posteds TO posteds_user;
+ALTER DATABASE posteds OWNER TO posteds_user;
