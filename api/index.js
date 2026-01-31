@@ -3,6 +3,7 @@ import app from '../server.js';
 
 // Add error handler for unhandled errors
 app.use((err, req, res, _next) => {
+  // eslint-disable-next-line no-console
   console.error('Server Error:', err);
   res.status(500).json({
     success: false,

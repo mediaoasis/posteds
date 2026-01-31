@@ -1,3 +1,4 @@
+/* eslint-disable no-console */
 // Dynamic Google Analytics Initialization
 // This script fetches GA configuration from the database and initializes GA4
 
