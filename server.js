@@ -4651,7 +4651,7 @@ app.post('/api/admin/analytics-config', authenticateToken, requireAdmin, async (
     });
 
     // Clear config cache
-    configCache.clear();
+    cacheManager.config.clear();
 
     res.json({ success: true, message: 'Analytics configuration updated' });
   } catch (error) {
