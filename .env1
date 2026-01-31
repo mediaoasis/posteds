@@ -1,1 +1,0 @@
-DATABASE_URL="postgresql://posteds_user:Posteds@2026@localhost:5432/posteds?schema=public"

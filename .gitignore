@@ -36,6 +36,18 @@ credentials/
 !eslint.config.json
 !vercel.json
 
+# Deployment files with credentials
+DEPLOY_SERVER.md
+*.pem
+*.key
+*_deploy*
+posteds-deploy.tar.gz
+
+# Database files
+*.sql
+*.db
+*.sqlite
+
 # Learning and documentation archives
 learning-docs/
 .vercel
