@@ -11,10 +11,18 @@ for (const line of envFile.split('\n')) {
     let key = match[1].trim();
     let value = match[2].trim().replace(/^"|"$/g, '');
     // Map VITE_ keys to config keys
-    if (key.startsWith('VITE_')) key = key.replace('VITE_', '').toLowerCase();
-    if (key === 'api_key') key = 'gemini_api_key';
-    if (key === 'facebook_production_token') key = 'facebook_token';
-    if (key === 'instagram_wa_token') key = 'instagram_token';
+    if (key.startsWith('VITE_')) {
+      key = key.replace('VITE_', '').toLowerCase();
+    }
+    if (key === 'api_key') {
+      key = 'gemini_api_key';
+    }
+    if (key === 'facebook_production_token') {
+      key = 'facebook_token';
+    }
+    if (key === 'instagram_wa_token') {
+      key = 'instagram_token';
+    }
     configEntries.push({ key, value });
   }
 }

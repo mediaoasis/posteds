@@ -40,7 +40,9 @@ async function loadCredentialsToDatabase() {
       
       // Parse key=value
       const equalIndex = trimmed.indexOf('=');
-      if (equalIndex === -1) continue;
+      if (equalIndex === -1) {
+        continue;
+      }
       
       const key = trimmed.substring(0, equalIndex).trim();
       const value = trimmed.substring(equalIndex + 1).trim();
