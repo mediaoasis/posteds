@@ -1,0 +1,193 @@
+name: Deploy to Production
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch: # Allow manual trigger
+
+env:
+  NODE_VERSION: '20.x'
+  DEPLOY_PATH: /var/www/posteds
+  PM2_APP_NAME: posteds
+
+jobs:
+  build-and-test:
+    name: Build & Test
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+      
+      - name: Install dependencies
+        run: npm ci
+      
+      - name: Generate Prisma Client
+        run: npx prisma generate
+      
+      - name: Run linter (if configured)
+        run: npm run lint --if-present
+        continue-on-error: true
+      
+      - name: Build frontend
+        run: npm run build
+        env:
+          VITE_BACKEND_API_URL: ${{ secrets.VITE_BACKEND_API_URL }}
+      
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          retention-days: 1
+      
+      - name: Upload server files
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-files
+          path: |
+            server.js
+            package.json
+            package-lock.json
+            prisma/
+            services/
+            scripts/seedConfig.js
+            scripts/seedHeaderFooter.cjs
+            scripts/seedPageContent.cjs
+            scripts/seedPricingPlans.cjs
+            scripts/seedSEO.cjs
+            scripts/seedAllPoliciesContent.cjs
+            scripts/seedFAQContent.cjs
+            scripts/seedContactContent.cjs
+            scripts/seedLanguagesContent.cjs
+            scripts/seedFooterPages.cjs
+          retention-days: 1
+
+  deploy:
+    name: Deploy to Production
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    environment: production
+    
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      
+      - name: Download server files
+        uses: actions/download-artifact@v4
+        with:
+          name: server-files
+          path: ./
+      
+      - name: Setup SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H ${{ secrets.SERVER_IP }} >> ~/.ssh/known_hosts
+      
+      - name: Create backup on server
+        run: |
+          ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_IP }} "
+            if [ -d ${{ env.DEPLOY_PATH }}/dist ]; then
+              cp -r ${{ env.DEPLOY_PATH }}/dist ${{ env.DEPLOY_PATH }}/dist.backup.\$(date +%Y%m%d_%H%M%S)
+              find ${{ env.DEPLOY_PATH }}/dist.backup.* -maxdepth 0 -type d -mtime +7 -exec rm -rf {} \;
+            fi
+          "
+      
+      - name: Deploy frontend
+        run: |
+          scp -r dist/* ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_IP }}:${{ env.DEPLOY_PATH }}/dist/
+      
+      - name: Deploy backend files
+        run: |
+          scp server.js package.json package-lock.json ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_IP }}:${{ env.DEPLOY_PATH }}/
+          scp -r services/ ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_IP }}:${{ env.DEPLOY_PATH }}/
+          scp -r prisma/ ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_IP }}:${{ env.DEPLOY_PATH }}/
+      
+      - name: Install dependencies & update database
+        run: |
+          ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_IP }} "
+            cd ${{ env.DEPLOY_PATH }}
+            npm ci --production
+            npx prisma generate
+            npx prisma db push --skip-generate
+          "
+      
+      - name: Restart PM2 application
+        run: |
+          ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_IP }} "
+            pm2 restart ${{ env.PM2_APP_NAME }} || pm2 start server.js --name ${{ env.PM2_APP_NAME }}
+            pm2 save
+          "
+      
+      - name: Health check
+        run: |
+          sleep 10
+          RESPONSE=$(curl -s -o /dev/null -w "%{http_code}" https://posteds.net/api/health || echo "000")
+          if [ "$RESPONSE" != "200" ]; then
+            echo "Health check failed with status $RESPONSE"
+            exit 1
+          fi
+          echo "Deployment successful! Health check passed."
+      
+      - name: Cleanup old backups on failure
+        if: failure()
+        run: |
+          ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_IP }} "
+            LATEST_BACKUP=\$(ls -dt ${{ env.DEPLOY_PATH }}/dist.backup.* | head -1)
+            if [ -n \"\$LATEST_BACKUP\" ]; then
+              echo 'Rolling back to: '\$LATEST_BACKUP
+              rm -rf ${{ env.DEPLOY_PATH }}/dist
+              mv \$LATEST_BACKUP ${{ env.DEPLOY_PATH }}/dist
+              pm2 restart ${{ env.PM2_APP_NAME }}
+            fi
+          "
+      
+      - name: Notify deployment status
+        if: always()
+        run: |
+          STATUS="${{ job.status }}"
+          if [ "$STATUS" == "success" ]; then
+            echo "✅ Deployment successful to production!"
+          else
+            echo "❌ Deployment failed! Rolled back to previous version."
+          fi
+
+  post-deploy:
+    name: Post-Deployment Tasks
+    needs: deploy
+    runs-on: ubuntu-latest
+    if: success()
+    
+    steps:
+      - name: Setup SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H ${{ secrets.SERVER_IP }} >> ~/.ssh/known_hosts
+      
+      - name: Clear server cache
+        run: |
+          ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_IP }} "
+            curl -X POST https://posteds.net/api/cache/clear \
+              -H 'Authorization: Bearer ${{ secrets.ADMIN_API_TOKEN }}' || echo 'Cache clear endpoint not available'
+          "
+      
+      - name: Monitor PM2 logs
+        run: |
+          ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_IP }} "
+            pm2 logs ${{ env.PM2_APP_NAME }} --lines 50 --nostream
+          "

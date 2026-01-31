@@ -1,0 +1,52 @@
+name: Health Check
+
+on:
+  schedule:
+    # Run every 5 minutes
+    - cron: '*/5 * * * *'
+  workflow_dispatch: # Allow manual trigger
+
+jobs:
+  health-check:
+    name: Check Application Health
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Check API Health
+        run: |
+          HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" https://posteds.net/api/health)
+          
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "❌ Health check failed with HTTP $HTTP_CODE"
+            exit 1
+          fi
+          
+          echo "✅ Health check passed (HTTP $HTTP_CODE)"
+      
+      - name: Check Homepage
+        run: |
+          HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" https://posteds.net)
+          
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "❌ Homepage check failed with HTTP $HTTP_CODE"
+            exit 1
+          fi
+          
+          echo "✅ Homepage check passed (HTTP $HTTP_CODE)"
+      
+      - name: Check Response Time
+        run: |
+          TIME=$(curl -s -o /dev/null -w "%{time_total}" https://posteds.net/api/health)
+          THRESHOLD=2.0
+          
+          if (( $(echo "$TIME > $THRESHOLD" | bc -l) )); then
+            echo "⚠️ Warning: Response time ${TIME}s exceeds ${THRESHOLD}s threshold"
+          else
+            echo "✅ Response time: ${TIME}s"
+          fi
+      
+      - name: Notify on Failure
+        if: failure()
+        run: |
+          echo "🚨 Application is unhealthy! Manual intervention required."
+          # Add notification logic here (Slack, Discord, email, etc.)
