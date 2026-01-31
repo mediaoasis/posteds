@@ -2,7 +2,7 @@
 import app from '../server.js';
 
 // Add error handler for unhandled errors
-app.use((err, req, res, next) => {
+app.use((err, req, res, _next) => {
   console.error('Server Error:', err);
   res.status(500).json({
     success: false,
