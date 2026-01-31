@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Edit2, Save, X, Plus, Trash2, RefreshCw, Code, FileText, AlertCircle } from 'lucide-react';
+import { Edit2, Save, X, Plus, Trash2, RefreshCw, Code, FileText, AlertCircle, Upload, Image as ImageIcon } from 'lucide-react';
 
 interface PageContent {
   id: string;
@@ -74,6 +74,8 @@ const AdminContentManager: React.FC = () => {
     contentType: 'text',
     language: 'en'
   });
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
 
   useEffect(() => {
     fetchContent();
@@ -280,6 +282,66 @@ const AdminContentManager: React.FC = () => {
         return <Edit2 className="w-4 h-4" />;
       default:
         return <FileText className="w-4 h-4" />;
+    }
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      setError('Please upload an image file');
+      return;
+    }
+
+    // Validate file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Image size must be less than 5MB');
+      return;
+    }
+
+    setUploading(true);
+    setUploadProgress(0);
+    setError('');
+
+    try {
+      const formData = new FormData();
+      formData.append('image', file);
+
+      const authData = JSON.parse(localStorage.getItem('posteds_auth') || '{}');
+      const xhr = new XMLHttpRequest();
+
+      xhr.upload.addEventListener('progress', (e) => {
+        if (e.lengthComputable) {
+          const percentComplete = (e.loaded / e.total) * 100;
+          setUploadProgress(percentComplete);
+        }
+      });
+
+      xhr.addEventListener('load', () => {
+        if (xhr.status === 200) {
+          const response = JSON.parse(xhr.responseText);
+          setEditValue(response.url);
+          setSuccess('Image uploaded successfully');
+          setTimeout(() => setSuccess(''), 3000);
+        } else {
+          setError('Failed to upload image');
+        }
+        setUploading(false);
+      });
+
+      xhr.addEventListener('error', () => {
+        setError('Failed to upload image');
+        setUploading(false);
+      });
+
+      xhr.open('POST', '/api/upload');
+      xhr.setRequestHeader('Authorization', `Bearer ${authData.token}`);
+      xhr.send(formData);
+    } catch (err: any) {
+      setError(err.message);
+      setUploading(false);
     }
   };
 
@@ -570,19 +632,74 @@ const AdminContentManager: React.FC = () => {
                                   <option key={type} value={type}>{type.toUpperCase()}</option>
                                 ))}
                               </select>
+                              
+                              {/* Show image upload for logo_url */}
+                              {item.contentKey === 'logo_url' && (
+                                <div className="space-y-3">
+                                  <div className="flex items-center gap-3">
+                                    <label className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all cursor-pointer">
+                                      <Upload className="w-4 h-4" />
+                                      Upload Logo
+                                      <input
+                                        type="file"
+                                        accept="image/*"
+                                        onChange={handleImageUpload}
+                                        className="hidden"
+                                        disabled={uploading}
+                                      />
+                                    </label>
+                                    {uploading && (
+                                      <span className="text-sm text-gray-600">
+                                        {Math.round(uploadProgress)}%
+                                      </span>
+                                    )}
+                                  </div>
+                                  {editValue && editValue.startsWith('http') && (
+                                    <div className="relative w-32 h-32 border-2 border-gray-200 rounded-lg overflow-hidden">
+                                      <img
+                                        src={editValue}
+                                        alt="Logo preview"
+                                        className="w-full h-full object-contain"
+                                      />
+                                    </div>
+                                  )}
+                                  <div className="text-xs text-gray-500">
+                                    Or enter URL manually below:
+                                  </div>
+                                </div>
+                              )}
+                              
                               <textarea
                                 value={editValue}
                                 onChange={(e) => setEditValue(e.target.value)}
                                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 focus:border-transparent font-mono text-sm"
-                                rows={6}
+                                rows={item.contentKey === 'logo_url' ? 2 : 6}
+                                placeholder={item.contentKey === 'logo_url' ? 'Logo URL or upload an image above' : ''}
                               />
                             </div>
                           ) : (
                             <div className="bg-gray-50 rounded-lg p-4 mt-2">
-                              <pre className="whitespace-pre-wrap text-sm text-gray-700 font-mono">
-                                {item.contentValue.substring(0, 200)}
-                                {item.contentValue.length > 200 && '...'}
-                              </pre>
+                              {item.contentKey === 'logo_url' && item.contentValue.startsWith('http') ? (
+                                <div className="flex items-center gap-4">
+                                  <div className="w-24 h-24 border-2 border-gray-200 rounded-lg overflow-hidden bg-white">
+                                    <img
+                                      src={item.contentValue}
+                                      alt="Logo"
+                                      className="w-full h-full object-contain"
+                                    />
+                                  </div>
+                                  <div className="flex-1">
+                                    <pre className="whitespace-pre-wrap text-sm text-gray-700 font-mono break-all">
+                                      {item.contentValue}
+                                    </pre>
+                                  </div>
+                                </div>
+                              ) : (
+                                <pre className="whitespace-pre-wrap text-sm text-gray-700 font-mono">
+                                  {item.contentValue.substring(0, 200)}
+                                  {item.contentValue.length > 200 && '...'}
+                                </pre>
+                              )}
                             </div>
                           )}
                         </div>
