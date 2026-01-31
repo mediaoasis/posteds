@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 60" width="200" height="60">
+  <!-- Background -->
+  <rect width="200" height="60" fill="#8B5CF6" rx="8"/>
+  
+  <!-- Logo Text -->
+  <text x="100" y="38" font-family="Arial, sans-serif" font-size="28" font-weight="bold" fill="white" text-anchor="middle">
+    Posteds
+  </text>
+  
+  <!-- Decorative element -->
+  <circle cx="25" cy="30" r="12" fill="#EC4899" opacity="0.8"/>
+  <circle cx="175" cy="30" r="12" fill="#EC4899" opacity="0.8"/>
+</svg>

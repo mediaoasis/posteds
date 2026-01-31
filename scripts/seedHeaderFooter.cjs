@@ -14,7 +14,7 @@ async function seedHeaderFooter() {
         pageId: 'header',
         section: 'branding',
         contentKey: 'logo_url',
-        contentValue: '/logo.png',
+        contentValue: '/logo.svg',
         contentType: 'text',
         language: 'en',
         isActive: true
