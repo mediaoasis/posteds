@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Coins, TrendingUp, RefreshCw, Image, FileText, Calendar, Sparkles, Filter, X } from 'lucide-react';
+import { Coins, TrendingUp, RefreshCw, Image, FileText, Calendar, Sparkles, Filter, X, Send, Upload, Video } from 'lucide-react';
 import { canUseFeature } from '../services/planService';
 import { useTranslation } from 'react-i18next';
 import { createApiUrl } from '../api.config';
@@ -256,6 +256,36 @@ const Credits: React.FC<CreditsProps> = ({ onAction }) => {
             <div>
               <p className="font-bold text-slate-900">{t('credits.costs.imageGeneration')}</p>
               <p className="text-sm text-slate-600">{t('credits.costs.credits', { count: 30 })}</p>
+            </div>
+          </div>
+          {canUseFeature(plan, 'contentStrategy') && (
+            <div className="flex items-center gap-3 p-3 bg-amber-50 rounded-lg">
+              <Calendar size={20} className="text-amber-500" />
+              <div>
+                <p className="font-bold text-slate-900">Content Strategy</p>
+                <p className="text-sm text-slate-600">{t('credits.costs.credits', { count: 50 })}</p>
+              </div>
+            </div>
+          )}
+          <div className="flex items-center gap-3 p-3 bg-indigo-50 rounded-lg">
+            <Send size={20} className="text-indigo-500" />
+            <div>
+              <p className="font-bold text-slate-900">Publish Post</p>
+              <p className="text-sm text-slate-600">{t('credits.costs.credits', { count: 5 })}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 p-3 bg-orange-50 rounded-lg">
+            <Upload size={20} className="text-orange-500" />
+            <div>
+              <p className="font-bold text-slate-900">Image Upload</p>
+              <p className="text-sm text-slate-600">{t('credits.costs.credits', { count: 10 })}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 p-3 bg-rose-50 rounded-lg">
+            <Video size={20} className="text-rose-500" />
+            <div>
+              <p className="font-bold text-slate-900">Video Upload (TikTok)</p>
+              <p className="text-sm text-slate-600">{t('credits.costs.credits', { count: 15 })}</p>
             </div>
           </div>
         </div>

@@ -25,7 +25,10 @@ import {
   Edit3,
   ImagePlus,
   Link as LinkIcon,
-  Lock
+  Lock,
+  MessageCircle,
+  Music,
+  Linkedin
 } from 'lucide-react';
 import { generatePost, platformAPI, generateImage, createPost } from '../services/gemini.client';
 import { canAccessPlatform, canUseFeature, CREDIT_COSTS, getPlanLimits, getFilteredPlatforms } from '../services/planService';
@@ -142,6 +145,9 @@ const ContentEngine: React.FC<ContentEngineProps> = ({
   const [generatedImageUrl, setGeneratedImageUrl] = useState<string | null>(null);
   const [manualImageUrl, setManualImageUrl] = useState('');
   const [localUploadedFile, setLocalUploadedFile] = useState<string | null>(null);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [generatingVisuals, setGeneratingVisuals] = useState(false);
@@ -173,7 +179,7 @@ const ContentEngine: React.FC<ContentEngineProps> = ({
   const [scheduleTime, setScheduleTime] = useState('09:00');
 
   // Filter connected platforms based on user role
-  const allPlatforms = ['X (Twitter)', 'Instagram', 'Facebook'];
+  const allPlatforms = ['X (Twitter)', 'Instagram', 'Facebook', 'Snapchat', 'TikTok', 'LinkedIn'];
   const paidPlans = new Set(['pro', 'business', 'enterprise']);
   const connectedPlatforms = allPlatforms.filter(platform => {
     if (platform !== 'X (Twitter)') return true;
@@ -286,6 +292,54 @@ const ContentEngine: React.FC<ContentEngineProps> = ({
     }
   };
 
+  const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate video file
+    if (!file.type.startsWith('video/')) {
+      onAction('Please select a video file (MP4, MOV, etc.)');
+      return;
+    }
+
+    // TikTok requires minimum 1080x1920 and >1s duration
+    if (file.size > 500 * 1024 * 1024) {
+      onAction('Video must be under 500MB');
+      return;
+    }
+
+    setVideoFile(file);
+    setVideoPreviewUrl(URL.createObjectURL(file));
+    onAction('Video selected. It will be uploaded when you publish.', 'success');
+  };
+
+  const uploadVideoToServer = async (file: File): Promise<string> => {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const authData = JSON.parse(localStorage.getItem('posteds_auth') || '{}');
+    const token = authData.token;
+
+    const response = await fetch(`/api/media/upload`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${token}` },
+      body: formData
+    });
+
+    if (!response.ok) {
+      throw new Error('Video upload failed');
+    }
+
+    const data = await response.json();
+    return data.asset?.url || data.url || data.fileUrl || data.path;
+  };
+
+  const removeVideo = () => {
+    if (videoPreviewUrl) URL.revokeObjectURL(videoPreviewUrl);
+    setVideoFile(null);
+    setVideoPreviewUrl(null);
+  };
+
   const getTargetImage = () => {
     // For posting: prioritize manual URL for consistency
     return manualImageUrl || localUploadedFile || generatedImageUrl || null;
@@ -326,16 +380,33 @@ const ContentEngine: React.FC<ContentEngineProps> = ({
         const targetImage = getTargetImage();
         onAction(`Publishing to ${plt}...`);
         setApiLogs(prev => [...prev, `[${new Date().toLocaleTimeString()}] Publishing to ${plt}...`]);
-        
+
+        // Upload video if selected and platform supports it
+        let videoUrl: string | undefined;
+        const videoPlatforms = ['TikTok', 'LinkedIn', 'Facebook', 'X (Twitter)', 'Instagram'];
+        if (videoFile && videoPlatforms.includes(plt)) {
+          setApiLogs(prev => [...prev, `[${new Date().toLocaleTimeString()}] Uploading video for ${plt}...`]);
+          try {
+            videoUrl = await uploadVideoToServer(videoFile);
+            setApiLogs(prev => [...prev, `[${new Date().toLocaleTimeString()}] Video uploaded successfully`]);
+          } catch (err) {
+            setApiLogs(prev => [...prev, `[${new Date().toLocaleTimeString()}] Video upload failed`]);
+            if (plt === 'TikTok') {
+              throw new Error('Video upload failed. TikTok requires a video.');
+            }
+            // For other platforms, continue without video
+          }
+        }
+
         // Always deduct credits for publishing, regardless of how content was created
         const response = await platformAPI.publish(
-          plt, 
-          generatedContent, 
+          plt,
+          generatedContent,
           (status) => {
             setPublishStatus(status);
             setApiLogs(prev => [...prev, `[${new Date().toLocaleTimeString()}] ${status}`]);
-          }, 
-          { imageUrl: targetImage || undefined, userId }
+          },
+          { imageUrl: targetImage || undefined, userId, videoUrl }
         );
         
         // Update credits if returned from API
@@ -352,7 +423,8 @@ const ContentEngine: React.FC<ContentEngineProps> = ({
             imageUrl: targetImage || undefined,
             status: 'published',
             scheduledFor: undefined,
-            platformPostId: response?.id || undefined
+            platformPostId: response?.id || undefined,
+            platformResponse: response?.platformResponse ? JSON.stringify(response.platformResponse) : undefined
           });
           console.log(`✅ Post saved to database with platformPostId: ${response?.id}`);
         } catch (dbError) {
@@ -362,7 +434,11 @@ const ContentEngine: React.FC<ContentEngineProps> = ({
         
         successCount++;
         lastSuccessfulResponse = response;
-        setApiLogs(prev => [...prev, `[${new Date().toLocaleTimeString()}] ✓ ${plt} published successfully`]);
+        if (plt === 'Snapchat' && response?.shareUrl) {
+          setApiLogs(prev => [...prev, `[${new Date().toLocaleTimeString()}] ✓ ${plt} — Share Link Generated: ${response.shareUrl}`]);
+        } else {
+          setApiLogs(prev => [...prev, `[${new Date().toLocaleTimeString()}] ✓ ${plt} published successfully`]);
+        }
       } catch (error: any) {
         failureCount++;
         // Handle rate limit errors specially for Twitter
@@ -535,6 +611,9 @@ const ContentEngine: React.FC<ContentEngineProps> = ({
     { name: 'Instagram', icon: Instagram, color: 'text-pink-600' },
     { name: 'Facebook', icon: Facebook, color: 'text-blue-700' },
     { name: 'X (Twitter)', icon: Twitter, color: 'text-sky-500' },
+    { name: 'Snapchat', icon: MessageCircle, color: 'text-yellow-500' },
+    { name: 'TikTok', icon: Music, color: 'text-black dark:text-white' },
+    { name: 'LinkedIn', icon: Linkedin, color: 'text-blue-600' },
   ];
   
   // Get filtered platforms based on plan and user role
@@ -855,6 +934,53 @@ const ContentEngine: React.FC<ContentEngineProps> = ({
                       )}
                     </div>
                   )}
+
+                  {/* Video Upload - for platforms that support video */}
+                  {(() => {
+                    const videoPlatforms = ['TikTok', 'LinkedIn', 'Facebook', 'X (Twitter)', 'Instagram'];
+                    const hasVideoPlatform = selectedPlatforms.some(p => videoPlatforms.includes(p)) || videoPlatforms.includes(platform);
+                    if (!hasVideoPlatform) return null;
+                    const activeVideoPlatforms = selectedPlatforms.length > 0
+                      ? selectedPlatforms.filter(p => videoPlatforms.includes(p))
+                      : [platform].filter(p => videoPlatforms.includes(p));
+                    const label = activeVideoPlatforms.join(', ');
+                    return (
+                    <div className="animate-in slide-in-from-top-2">
+                      <label className="text-xs font-bold text-slate-400 uppercase tracking-widest block mb-2">
+                        <Music size={12} className="inline mr-1" /> Video Upload {activeVideoPlatforms.length === 1 ? `for ${label}` : `(${label})`}
+                      </label>
+                      {videoPreviewUrl ? (
+                        <div className="relative">
+                          <video
+                            src={videoPreviewUrl}
+                            controls
+                            className="w-full max-h-48 rounded-xl border border-slate-200 shadow-md bg-black"
+                          />
+                          <div className="absolute top-2 right-2 flex items-center gap-2">
+                            <span className="bg-black/70 text-white text-[10px] font-bold px-2 py-1 rounded-full">
+                              {videoFile ? `${(videoFile.size / (1024 * 1024)).toFixed(1)}MB` : ''}
+                            </span>
+                            <button
+                              onClick={removeVideo}
+                              className="bg-rose-500 text-white p-1 rounded-full shadow-lg"
+                            >
+                              <CloseIcon size={12} />
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="w-full h-32 border-2 border-dashed border-slate-200 rounded-xl flex flex-col items-center justify-center bg-white space-y-2">
+                          <label className="flex flex-col items-center cursor-pointer hover:opacity-70 transition-opacity">
+                            <Music size={24} className="text-slate-300 mb-2" />
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Upload Video</p>
+                            <p className="text-[9px] text-slate-300">MP4, MOV • Max 500MB</p>
+                            <input type="file" className="hidden" accept="video/mp4,video/quicktime,video/x-msvideo,video/*" onChange={handleVideoUpload} />
+                          </label>
+                        </div>
+                      )}
+                    </div>
+                    );
+                  })()}
 
                   {loading && !generatedContent ? (
                     <div className="w-full flex-1 bg-white p-4 rounded-xl border border-slate-200 flex flex-col gap-3 animate-pulse">

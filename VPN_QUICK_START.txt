@@ -1,0 +1,89 @@
+# 🚀 VPN Setup - Quick Start
+
+## Follow These Steps (Takes 10 minutes)
+
+### Step 1: Download & Install VPN
+**Go to:** https://protonvpn.com/download
+
+- Click "Download for Windows"
+- Run the installer
+- Create a free account (email + password)
+- Click "Install"
+
+### Step 2: Connect to VPN
+- Open ProtonVPN
+- Click a country (USA recommended)
+- Click "Quick Connect" button
+- Wait for "Connected" message ✅
+
+### Step 3: Create Your TikTok App
+**Go to:** https://developer.tiktok.com/ (should work now with VPN)
+
+- Sign in with: mediaoasiseducation@gmail.com
+- Click "Create App"
+- Name it: **Posteds**
+- Category: Social Media Management
+- Click Create
+
+### Step 4: Get Your Credentials
+In your app dashboard:
+- Find **Settings → OAuth 2.0**
+- Copy **Client ID**
+- Copy **Client Secret**
+- Set Redirect URI: `http://localhost:3001/api/tiktok/auth/callback`
+
+### Step 5: Disable VPN (Optional)
+- Click Disconnect in ProtonVPN
+- You don't need it anymore for API calls
+
+### Step 6: Run This Command
+```bash
+node scripts/quickTikTokSetup.cjs
+```
+
+Follow the prompts:
+1. Paste Client ID when asked
+2. Paste Client Secret when asked
+3. Say "yes" to start OAuth handler
+
+### Step 7: Complete OAuth in Browser
+When the script shows you a URL:
+1. Copy the URL
+2. Open in your browser
+3. Click "Authorize"
+4. Copy the code from redirect
+5. Paste it back in terminal
+
+### Step 8: Done! ✅
+Your TikTok is now configured and ready to use!
+
+---
+
+## 📁 Reference Files
+
+| File | When to use |
+|------|------------|
+| PROTONVPN_SETUP_STEPS.md | Detailed step-by-step with screenshots |
+| VPN_SETUP_GUIDE.md | Alternative VPNs & detailed guide |
+| scripts/quickTikTokSetup.cjs | Run this after getting credentials |
+
+---
+
+## ⏱️ Timeline
+
+- **1-2 min**: Download VPN
+- **2-3 min**: Install & create account
+- **1 min**: Connect to VPN
+- **2-3 min**: Create TikTok app
+- **1 min**: Get credentials
+- **2-3 min**: Run script and authorize
+
+**Total: ~10-12 minutes**
+
+---
+
+## Ready?
+
+→ **Go to:** https://protonvpn.com/download
+
+Start now! You'll be done in 10 minutes! 🎉

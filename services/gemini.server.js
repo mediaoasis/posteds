@@ -25,6 +25,12 @@ function normalizePlatform(platform) {
   if (normalized === 'linkedin') {
     return 'LinkedIn';
   }
+  if (normalized === 'snapchat' || normalized === 'snap') {
+    return 'Snapchat';
+  }
+  if (normalized === 'tiktok' || normalized === 'tik-tok') {
+    return 'TikTok';
+  }
   // Capitalize first letter for any other platforms
   return platform.charAt(0).toUpperCase() + platform.slice(1).toLowerCase();
 }
@@ -117,8 +123,11 @@ export const generateContentStrategy = async (dna) => {
       - X (Twitter)
       - Facebook
       - Instagram
-      
-      Do NOT suggest TikTok, LinkedIn, YouTube, or any other platforms.`,
+      - LinkedIn
+      - TikTok
+      - Snapchat
+
+      Do NOT suggest YouTube, Pinterest, or any other platforms not listed above.`,
       config: {
         responseMimeType: "application/json",
         responseSchema: {
@@ -830,6 +839,82 @@ export async function publishToPlatform(platform, content, metadata) {
       }
     }
     
+    // Handle LinkedIn
+    if (platform === 'LinkedIn') {
+      try {
+        const { publishLinkedIn } = await import('./linkedinApi.js');
+        const result = await publishLinkedIn(content, metadata?.imageUrl || metadata?.media, metadata);
+        publishResult.success = result.success;
+        publishResult.platformPostId = result.postId;
+        publishResult.platformResponse = JSON.stringify(result);
+        return { 
+          status: 201, 
+          id: result.postId, 
+          url: result.url,
+          platformResponse: publishResult 
+        };
+      } catch (error) {
+        console.error('LinkedIn publishing error:', error);
+        publishResult.platformError = error.message;
+        throw error;
+      }
+    }
+    
+    // Handle Snapchat
+    if (platform === 'Snapchat') {
+      try {
+        const { publishSnap } = await import('./snapchatApi.js');
+        const result = await publishSnap(content, metadata?.imageUrl || metadata?.media, metadata);
+        publishResult.success = result.success;
+        publishResult.platformPostId = result.adId;
+        publishResult.platformResponse = JSON.stringify(result);
+        return {
+          status: 201,
+          id: result.adId,
+          url: result.url,
+          shareUrl: result.shareUrl || result.url,
+          method: result.method || 'creative_kit',
+          message: result.message,
+          platformResponse: publishResult
+        };
+      } catch (error) {
+        console.error('Snapchat publishing error:', error);
+        publishResult.platformError = error.message;
+        throw error;
+      }
+    }
+    
+    // Handle TikTok
+    if (platform === 'TikTok') {
+      try {
+        const { publishToTikTok } = await import('./tiktokApi.js');
+        const result = await publishToTikTok(content, metadata?.videoUrl || metadata?.media, metadata);
+        publishResult.success = result.success;
+        publishResult.platformPostId = result.videoId;
+        publishResult.platformResponse = JSON.stringify(result);
+        if (result.success) {
+          return { 
+            status: 201, 
+            id: result.videoId, 
+            url: result.url,
+            platformResponse: publishResult 
+          };
+        } else {
+          // TikTok requires video, so return draft message
+          return {
+            status: 400,
+            error: result.message,
+            message: result.note,
+            platformResponse: publishResult
+          };
+        }
+      } catch (error) {
+        console.error('TikTok publishing error:', error);
+        publishResult.platformError = error.message;
+        throw error;
+      }
+    }
+    
     // Default mock response for other platforms
     publishResult.success = true;
     publishResult.platformPostId = "mock_" + Date.now();
@@ -921,7 +1006,7 @@ Return ONLY a valid JSON array with no additional text.`;
   }
 };
 
-export async function createPost({ userId, platform, content, imageUrl, status, scheduledFor, platformPostId }) {
+export async function createPost({ userId, platform, content, imageUrl, status, scheduledFor, platformPostId, platformResponse }) {
   console.log('🔍 createPost called with userId:', userId, '| platform:', platform, '| platformPostId:', platformPostId);
   try {
     // Normalize platform name for consistency
@@ -958,6 +1043,7 @@ export async function createPost({ userId, platform, content, imageUrl, status, 
         status,
         scheduledFor: scheduledFor || null,
         platformPostId: platformPostId || null,
+        platformResponse: platformResponse || null,
         publishedAt: status === 'published' ? new Date() : null,
         createdAt: new Date()
       }

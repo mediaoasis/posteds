@@ -212,9 +212,10 @@ const AdminPosts = () => {
               <option value="all">All Platforms</option>
               <option value="Instagram">Instagram</option>
               <option value="Facebook">Facebook</option>
-              {userRole === 'admin' && (
-                <option value="X (Twitter)">X (Twitter)</option>
-              )}
+              <option value="X (Twitter)">X (Twitter)</option>
+              <option value="LinkedIn">LinkedIn</option>
+              <option value="TikTok">TikTok</option>
+              <option value="Snapchat">Snapchat</option>
             </select>
           </div>
 
@@ -315,6 +316,10 @@ const AdminPosts = () => {
                       <span className={`px-2 py-1 rounded-lg text-xs font-medium ${
                         post.platform === 'Instagram' ? 'bg-pink-100 text-pink-700' :
                         post.platform === 'Facebook' ? 'bg-blue-100 text-blue-700' :
+                        post.platform === 'X (Twitter)' || post.platform === 'Twitter' ? 'bg-sky-100 text-sky-700' :
+                        post.platform === 'LinkedIn' ? 'bg-blue-100 text-blue-800' :
+                        post.platform === 'TikTok' ? 'bg-gray-100 text-gray-800' :
+                        post.platform === 'Snapchat' ? 'bg-yellow-100 text-yellow-700' :
                         'bg-slate-100 text-slate-700'
                       }`}>
                         {post.platform}

@@ -32,7 +32,7 @@ export const PLAN_LIMITS: Record<string, PlanLimits> = {
   },
   pro: {
     posts: null, // unlimited
-    platforms: ['Instagram', 'Facebook', 'X (Twitter)'],
+    platforms: ['Instagram', 'Facebook', 'X (Twitter)', 'LinkedIn', 'Snapchat', 'TikTok'],
     credits: 1000,
     analytics_days: 90,
     autoPosting: true,
@@ -46,7 +46,7 @@ export const PLAN_LIMITS: Record<string, PlanLimits> = {
   },
   business: {
     posts: null, // unlimited
-    platforms: ['Instagram', 'Facebook', 'X (Twitter)'],
+    platforms: ['Instagram', 'Facebook', 'X (Twitter)', 'LinkedIn', 'Snapchat', 'TikTok'],
     credits: 10000,
     analytics_days: 365,
     autoPosting: true,
@@ -60,7 +60,7 @@ export const PLAN_LIMITS: Record<string, PlanLimits> = {
   },
   enterprise: {
     posts: null, // unlimited
-    platforms: ['Instagram', 'Facebook', 'X (Twitter)'],
+    platforms: ['Instagram', 'Facebook', 'X (Twitter)', 'LinkedIn', 'Snapchat', 'TikTok'],
     credits: 999999, // effectively unlimited
     analytics_days: 99999,
     autoPosting: true,

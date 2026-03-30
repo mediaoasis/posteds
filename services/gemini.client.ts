@@ -80,7 +80,7 @@ export const generateImage = async (topic: string, dna: BrandDNA, userId?: strin
   return userId ? data : data.imageUrl;
 };
 
-export const publishToPlatform = async (platform: string, content: string, metadata?: { imageUrl?: string; userId?: string }) => {
+export const publishToPlatform = async (platform: string, content: string, metadata?: { imageUrl?: string; userId?: string; videoUrl?: string }) => {
   const response = await fetch(`${API_PREFIX}/publish`, {
     method: 'POST',
     headers: getAuthHeaders(),
@@ -109,7 +109,7 @@ export const publishToPlatform = async (platform: string, content: string, metad
 export const publishToPlatformOptimized = async (
   platform: string,
   content: string,
-  metadata?: { imageUrl?: string; userId?: string }
+  metadata?: { imageUrl?: string; userId?: string; videoUrl?: string }
 ) => {
   const result = await postOptimizer.post(platform, content, metadata);
   
@@ -131,7 +131,7 @@ export const publishToPlatformOptimized = async (
 export const publishToMultiplePlatforms = async (
   platforms: string[],
   content: string,
-  metadata?: { imageUrl?: string; userId?: string }
+  metadata?: { imageUrl?: string; userId?: string; videoUrl?: string }
 ) => {
   console.log(`🚀 Publishing to ${platforms.length} platforms:`, platforms);
   
@@ -175,7 +175,7 @@ export const getMonetizationPlan = async (dna: BrandDNA, metrics: any, userId?: 
 
 // Platform API for publishing with status callbacks
 export const platformAPI = {
-  async publish(platform: string, content: string, onStatus: (status: string) => void, metadata?: { imageUrl?: string; userId?: string }) {
+  async publish(platform: string, content: string, onStatus: (status: string) => void, metadata?: { imageUrl?: string; userId?: string; videoUrl?: string }) {
     onStatus(`Preparing ${platform} transmission...`);
     
     try {
@@ -190,19 +190,20 @@ export const platformAPI = {
 };
 
 // Database operations
-export async function createPost({ userId, platform, content, imageUrl, status, scheduledFor, platformPostId }: {
+export async function createPost({ userId, platform, content, imageUrl, status, scheduledFor, platformPostId, platformResponse }: {
   userId: string,
   platform: string,
   content: string,
   imageUrl?: string,
   status: string,
   scheduledFor?: Date,
-  platformPostId?: string
+  platformPostId?: string,
+  platformResponse?: string
 }) {
   const response = await fetch(`${API_PREFIX}/posts`, {
     method: 'POST',
     headers: getAuthHeaders(),
-    body: JSON.stringify({ userId, platform, content, imageUrl, status, scheduledFor, platformPostId })
+    body: JSON.stringify({ userId, platform, content, imageUrl, status, scheduledFor, platformPostId, platformResponse })
   });
   
   if (!response.ok) {

@@ -120,6 +120,7 @@ const Credentials: React.FC<CredentialsProps> = ({ onAction }) => {
         'facebook': { name: 'Facebook', icon: Facebook, color: 'text-blue-700' },
         'instagram': { name: 'Instagram', icon: Instagram, color: 'text-pink-600' },
         'linkedin': { name: 'LinkedIn', icon: Linkedin, color: 'text-blue-600' },
+        'snapchat': { name: 'Snapchat', icon: MessageCircle, color: 'text-yellow-500' },
         'youtube': { name: 'YouTube', icon: Youtube, color: 'text-red-600' },
         'whatsapp': { name: 'WhatsApp', icon: MessageCircle, color: 'text-green-600' },
         'tiktok': { name: 'TikTok', icon: Music, color: 'text-black' },
@@ -130,6 +131,35 @@ const Credentials: React.FC<CredentialsProps> = ({ onAction }) => {
         'hyperpay': { name: 'HyperPay', icon: Lock, color: 'text-green-700' },
         'cloudinary': { name: 'Cloudinary', icon: Database, color: 'text-indigo-600' },
         'other': { name: 'Other Settings', icon: ShieldCheck, color: 'text-gray-600' }
+      };
+      
+      // Default fields for platforms (shown when no config exists in database)
+      const defaultFields: Record<string, { key: string; label: string; hidden: boolean }[]> = {
+        'linkedin': [
+          { key: 'linkedin_access_token', label: 'linkedin_access_token', hidden: true },
+          { key: 'linkedin_client_id', label: 'linkedin_client_id', hidden: false },
+          { key: 'linkedin_client_secret', label: 'linkedin_client_secret', hidden: true },
+          { key: 'linkedin_refresh_token', label: 'linkedin_refresh_token', hidden: true },
+          { key: 'linkedin_user_id', label: 'linkedin_user_id', hidden: false },
+          { key: 'linkedin_urn', label: 'linkedin_urn', hidden: false }
+        ],
+        'snapchat': [
+          { key: 'snapchat_client_id', label: 'snapchat_client_id', hidden: false },
+          { key: 'snapchat_client_secret', label: 'snapchat_client_secret', hidden: true },
+          { key: 'snapchat_public_profile_url', label: 'snapchat_public_profile_url', hidden: false },
+          { key: 'snapchat_access_token', label: 'snapchat_access_token (Marketing API)', hidden: true },
+          { key: 'snapchat_refresh_token', label: 'snapchat_refresh_token', hidden: true },
+          { key: 'snapchat_ad_account_id', label: 'snapchat_ad_account_id (Ads only)', hidden: false },
+          { key: 'snapchat_organization_id', label: 'snapchat_organization_id (Ads only)', hidden: false }
+        ],
+        'tiktok': [
+          { key: 'tiktok_access_token', label: 'tiktok_access_token', hidden: true },
+          { key: 'tiktok_client_id', label: 'tiktok_client_id', hidden: false },
+          { key: 'tiktok_client_secret', label: 'tiktok_client_secret', hidden: true },
+          { key: 'tiktok_refresh_token', label: 'tiktok_refresh_token', hidden: true },
+          { key: 'tiktok_business_account_id', label: 'tiktok_business_account_id', hidden: false },
+          { key: 'tiktok_user_id', label: 'tiktok_user_id', hidden: false }
+        ]
       };
       
       // Build platform tabs - only for platforms allowed in user's plan
@@ -154,7 +184,7 @@ const Credentials: React.FC<CredentialsProps> = ({ onAction }) => {
             icon: config.icon,
             color: config.color,
             isConfigured: false,
-            fields: []
+            fields: defaultFields[platformId]?.map(f => ({ ...f, value: '' })) || []
           });
         } else {
           console.log(`  ❌ No config found for ID: "${platformId}"`);
@@ -174,7 +204,7 @@ const Credentials: React.FC<CredentialsProps> = ({ onAction }) => {
             icon: config.icon,
             color: config.color,
             isConfigured: false,
-            fields: []
+            fields: defaultFields[apiId]?.map(f => ({ ...f, value: '' })) || []
           });
         }
       });
@@ -203,6 +233,8 @@ const Credentials: React.FC<CredentialsProps> = ({ onAction }) => {
             platformId = 'x';
           } else if (keyLower.includes('linkedin')) {
             platformId = 'linkedin';
+          } else if (keyLower.includes('snapchat')) {
+            platformId = 'snapchat';
           } else if (keyLower.includes('youtube') || keyLower.startsWith('yt_')) {
             platformId = 'youtube';
           } else if (keyLower.includes('whatsapp') || keyLower.startsWith('wa_')) {
@@ -230,15 +262,23 @@ const Credentials: React.FC<CredentialsProps> = ({ onAction }) => {
               if (c.value) {
                 tab.isConfigured = true;
               }
-              tab.fields.push({
-                label: c.key,
-                key: c.key,
-                value: c.value || '',
-                hidden: c.key.toLowerCase().includes('secret') || 
-                        c.key.toLowerCase().includes('token') || 
-                        c.key.toLowerCase().includes('password') ||
-                        c.key.toLowerCase().includes('access')
-              });
+              // Check if this field already exists (from defaults)
+              const existingFieldIndex = tab.fields.findIndex(f => f.key === c.key);
+              if (existingFieldIndex >= 0) {
+                // Update existing field with database value
+                tab.fields[existingFieldIndex].value = c.value || '';
+              } else {
+                // Add new field from database
+                tab.fields.push({
+                  label: c.key,
+                  key: c.key,
+                  value: c.value || '',
+                  hidden: c.key.toLowerCase().includes('secret') || 
+                          c.key.toLowerCase().includes('token') || 
+                          c.key.toLowerCase().includes('password') ||
+                          c.key.toLowerCase().includes('access')
+                });
+              }
             }
           }
         });
@@ -323,6 +363,69 @@ const postToInstagram = async (imageUrl, caption) => {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ image_url: imageUrl, caption, access_token: '${token}' })
+  });
+  return response.json();
+};`
+      };
+    }
+    
+    if (selectedPlatform === 'linkedin' && platform) {
+      const token = platform.fields.find(f => f.key === 'linkedin_access_token')?.value || 'YOUR_ACCESS_TOKEN';
+      const urn = platform.fields.find(f => f.key === 'linkedin_urn')?.value || 'YOUR_URN';
+      
+      return {
+        curl: `curl --location 'https://api.linkedin.com/v2/ugcPosts' \\
+--header 'Authorization: Bearer ${token}' \\
+--header 'Content-Type: application/json' \\
+--data '{"author": "${urn}", "lifecycleState": "PUBLISHED", "specificContent": {"com.linkedin.ugc.Share": {"media": []}}}'`,
+        js: `// LinkedIn Share API
+const postToLinkedIn = async (content) => {
+  const response = await fetch('https://api.linkedin.com/v2/ugcPosts', {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ${token}', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ author: '${urn}', specificContent: { 'com.linkedin.ugc.Share': { media: [] } } })
+  });
+  return response.json();
+};`
+      };
+    }
+    
+    if (selectedPlatform === 'snapchat' && platform) {
+      const token = platform.fields.find(f => f.key === 'snapchat_access_token')?.value || 'YOUR_ACCESS_TOKEN';
+      const adAccountId = platform.fields.find(f => f.key === 'snapchat_ad_account_id')?.value || 'YOUR_AD_ACCOUNT_ID';
+      
+      return {
+        curl: `curl --location 'https://adsapi.snapchat.com/v1/adaccounts/${adAccountId}/ads' \\
+--header 'Authorization: Bearer ${token}' \\
+--header 'Content-Type: application/json' \\
+--data '{"name": "Hello Snapchat", "adset_id": "YOUR_ADSET_ID", "type": "SNAP_ADS"}'`,
+        js: `// Snapchat Ads API
+const createSnapchatAd = async (name, adsetId) => {
+  const response = await fetch('https://adsapi.snapchat.com/v1/adaccounts/${adAccountId}/ads', {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ${token}', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, adset_id: adsetId, type: 'SNAP_ADS' })
+  });
+  return response.json();
+};`
+      };
+    }
+    
+    if (selectedPlatform === 'tiktok' && platform) {
+      const token = platform.fields.find(f => f.key === 'tiktok_access_token')?.value || 'YOUR_ACCESS_TOKEN';
+      const userId = platform.fields.find(f => f.key === 'tiktok_user_id')?.value || 'YOUR_USER_ID';
+      
+      return {
+        curl: `curl --location 'https://open.tiktokapis.com/v1/video/upload/init' \\
+--header 'Authorization: Bearer ${token}' \\
+--header 'Content-Type: application/json' \\
+--data '{"source_info": {"source": "FILE_UPLOAD"}, "video_type": "UPLOAD_BY_FILE"}'`,
+        js: `// TikTok Content Upload API
+const uploadToTikTok = async (videoFile) => {
+  const response = await fetch('https://open.tiktokapis.com/v1/video/upload/init', {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ${token}', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ source_info: { source: 'FILE_UPLOAD' } })
   });
   return response.json();
 };`

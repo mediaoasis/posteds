@@ -262,16 +262,48 @@ const CalendarView: React.FC<CalendarViewProps> = ({ scheduledPosts, onAction, a
             const isPaidOrAdmin = userRole === 'admin' || paidPlans.includes(authData.plan);
             if (isPaidOrAdmin) {
               return (
-                <button
-                  onClick={() => setSelectedPlatform('X')}
-                  className={`px-4 py-2 rounded-lg font-semibold text-sm transition-all ${
-                    selectedPlatform === 'X'
-                      ? 'bg-slate-900 text-white shadow-md'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  X (Twitter)
-                </button>
+                <>
+                  <button
+                    onClick={() => setSelectedPlatform('X')}
+                    className={`px-4 py-2 rounded-lg font-semibold text-sm transition-all ${
+                      selectedPlatform === 'X'
+                        ? 'bg-slate-900 text-white shadow-md'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    X (Twitter)
+                  </button>
+                  <button
+                    onClick={() => setSelectedPlatform('LinkedIn')}
+                    className={`px-4 py-2 rounded-lg font-semibold text-sm transition-all ${
+                      selectedPlatform === 'LinkedIn'
+                        ? 'bg-blue-700 text-white shadow-md'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    LinkedIn
+                  </button>
+                  <button
+                    onClick={() => setSelectedPlatform('TikTok')}
+                    className={`px-4 py-2 rounded-lg font-semibold text-sm transition-all ${
+                      selectedPlatform === 'TikTok'
+                        ? 'bg-gray-900 text-white shadow-md'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    TikTok
+                  </button>
+                  <button
+                    onClick={() => setSelectedPlatform('Snapchat')}
+                    className={`px-4 py-2 rounded-lg font-semibold text-sm transition-all ${
+                      selectedPlatform === 'Snapchat'
+                        ? 'bg-yellow-500 text-white shadow-md'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    Snapchat
+                  </button>
+                </>
               );
             }
             return null;
@@ -520,10 +552,13 @@ const CalendarView: React.FC<CalendarViewProps> = ({ scheduledPosts, onAction, a
                 const isPaidOrAdmin = userRole === 'admin' || paidPlans.includes(authData.plan);
                 const platforms = [
                   { label: 'Instagram', count: sortedPosts.filter(p => p.platform === 'Instagram').length, color: 'bg-pink-600' },
+                  { label: 'Facebook', count: sortedPosts.filter(p => p.platform === 'Facebook').length, color: 'bg-blue-700' },
                   ...(isPaidOrAdmin ? [
-                    { label: 'X (Twitter)', count: sortedPosts.filter(p => p.platform === 'X (Twitter)' || p.platform === 'Twitter').length, color: 'bg-slate-900' }
-                  ] : []),
-                  { label: 'Facebook', count: sortedPosts.filter(p => p.platform === 'Facebook').length, color: 'bg-blue-700' }
+                    { label: 'X (Twitter)', count: sortedPosts.filter(p => p.platform === 'X (Twitter)' || p.platform === 'Twitter').length, color: 'bg-slate-900' },
+                    { label: 'LinkedIn', count: sortedPosts.filter(p => p.platform === 'LinkedIn').length, color: 'bg-blue-600' },
+                    { label: 'TikTok', count: sortedPosts.filter(p => p.platform === 'TikTok').length, color: 'bg-gray-900' },
+                    { label: 'Snapchat', count: sortedPosts.filter(p => p.platform === 'Snapchat').length, color: 'bg-yellow-500' }
+                  ] : [])
                 ];
                 return platforms.map((p) => (
                   <div key={p.label} className="flex items-center gap-3">

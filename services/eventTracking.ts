@@ -73,7 +73,7 @@ export const trackContentDelete = (contentType: string) => {
 
 // ==================== SOCIAL MEDIA EVENTS ====================
 
-export const trackSocialConnect = (platform: 'twitter' | 'facebook' | 'instagram') => {
+export const trackSocialConnect = (platform: 'twitter' | 'facebook' | 'instagram' | 'linkedin' | 'snapchat' | 'tiktok') => {
   trackEvent(GA_EVENTS.SOCIAL.CONNECT_PLATFORM, {
     category: 'Social',
     label: platform,
@@ -83,7 +83,7 @@ export const trackSocialConnect = (platform: 'twitter' | 'facebook' | 'instagram
   trackSocialInteraction(platform, 'connect', 'account');
 };
 
-export const trackSocialDisconnect = (platform: 'twitter' | 'facebook' | 'instagram') => {
+export const trackSocialDisconnect = (platform: 'twitter' | 'facebook' | 'instagram' | 'linkedin' | 'snapchat' | 'tiktok') => {
   trackEvent(GA_EVENTS.SOCIAL.DISCONNECT_PLATFORM, {
     category: 'Social',
     label: platform,

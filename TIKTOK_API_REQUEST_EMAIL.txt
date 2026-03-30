@@ -1,0 +1,70 @@
+Subject: API Access Request - Posteds Social Media Management Platform
+
+Dear TikTok Developer Support Team,
+
+I am writing to request API access for content posting integration with my platform, Posteds.
+
+---
+
+ACCOUNT INFORMATION:
+- TikTok Email: mediaoasiseducation@gmail.com
+- Account Type: Creator/Business Account
+- Region: India
+
+PROJECT DETAILS:
+- Platform Name: Posteds
+- Purpose: Social Media Management & Content Publishing
+- Features Needed:
+  * User profile information access
+  * Video upload capability
+  * Caption/metadata support
+  * Token refresh mechanism
+
+TECHNICAL IMPLEMENTATION:
+- OAuth 2.0 Flow: Implemented and ready
+- Redirect URI: http://localhost:3001/api/tiktok/auth/callback
+- Required Scopes: user.info.basic, video.upload
+- Backend Framework: Node.js/Express
+- Database: PostgreSQL
+
+USE CASE:
+Posteds is an AI-powered social media management platform that helps creators:
+- Generate AI content for multiple platforms (Twitter, Facebook, Instagram, LinkedIn, Snapchat)
+- Schedule and publish content automatically
+- Track analytics across platforms
+- Manage multiple social accounts from one dashboard
+
+TikTok integration would:
+- Allow creators to publish videos to TikTok alongside other platforms
+- Maintain consistent posting schedules
+- Provide unified analytics
+
+SECURITY & COMPLIANCE:
+- OAuth 2.0 compliant implementation
+- Secure token storage in PostgreSQL database
+- Automatic token refresh
+- No password storage (OAuth only)
+- HTTPS enforced for all API calls
+- User consent-based authentication
+
+REGION NOTE:
+Due to TikTok service restrictions in India, we are unable to access the standard Developer Console. We are requesting expedited API access review.
+
+---
+
+Please review our request and provide:
+1. Approval or approval timeline
+2. Client ID and Client Secret (if approved)
+3. Any additional requirements or documentation needed
+
+Thank you for your consideration.
+
+Best regards,
+Posteds Development Team
+mediaoasiseducation@gmail.com
+
+---
+
+SEND TO: developer-support@tiktok.com
+
+Expected Response: 24-48 hours

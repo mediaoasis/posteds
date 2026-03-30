@@ -61,8 +61,8 @@ const Connections: React.FC<ConnectionsProps> = ({ onAction, onNavigate }) => {
             {
               id: 'x',
               name: 'X (Twitter)',
-              isConnected: !!(configs.find((c: any) => c.key === 'x_api_key')?.value),
-              username: configs.find((c: any) => c.key === 'x_token')?.value?.substring(0, 20) || 'Not configured',
+              isConnected: !!(configs.find((c: any) => c.key === 'x_oauth2_access_token')?.value),
+              username: configs.find((c: any) => c.key === 'x_oauth2_access_token')?.value?.substring(0, 15) || 'Not configured',
               apiQuota: 100,
               lastSync: 'Just now'
             },
@@ -79,6 +79,30 @@ const Connections: React.FC<ConnectionsProps> = ({ onAction, onNavigate }) => {
               name: 'Instagram',
               isConnected: !!(configs.find((c: any) => c.key === 'instagram_token')?.value),
               username: configs.find((c: any) => c.key === 'instagram_business_id')?.value || 'Not configured',
+              apiQuota: 100,
+              lastSync: 'Just now'
+            },
+            {
+              id: 'linkedin',
+              name: 'LinkedIn',
+              isConnected: !!(configs.find((c: any) => c.key === 'linkedin_access_token')?.value),
+              username: configs.find((c: any) => c.key === 'linkedin_user_id')?.value || 'Not configured',
+              apiQuota: 100,
+              lastSync: 'Just now'
+            },
+            {
+              id: 'snapchat',
+              name: 'Snapchat',
+              isConnected: !!(configs.find((c: any) => c.key === 'snapchat_client_id')?.value),
+              username: 'Creative Kit (Share)',
+              apiQuota: 100,
+              lastSync: 'Just now'
+            },
+            {
+              id: 'tiktok',
+              name: 'TikTok',
+              isConnected: !!(configs.find((c: any) => c.key === 'tiktok_access_token')?.value),
+              username: configs.find((c: any) => c.key === 'tiktok_user_id')?.value || 'Not configured',
               apiQuota: 100,
               lastSync: 'Just now'
             }
@@ -106,7 +130,10 @@ const Connections: React.FC<ConnectionsProps> = ({ onAction, onNavigate }) => {
         setPlatforms([
           { id: 'x', name: 'X (Twitter)', isConnected: false },
           { id: 'facebook', name: 'Facebook', isConnected: false },
-          { id: 'instagram', name: 'Instagram', isConnected: false }
+          { id: 'instagram', name: 'Instagram', isConnected: false },
+          { id: 'linkedin', name: 'LinkedIn', isConnected: false },
+          { id: 'snapchat', name: 'Snapchat', isConnected: false },
+          { id: 'tiktok', name: 'TikTok', isConnected: false }
         ]);
       } finally {
         setIsLoadingData(false);
@@ -132,7 +159,10 @@ const Connections: React.FC<ConnectionsProps> = ({ onAction, onNavigate }) => {
         const credentialKeys = {
           'x': ['x_api_key', 'x_api_secret', 'x_access_token', 'x_access_secret', 'x_token', 'twitter_api_url'],
           'facebook': ['facebook_token', 'facebook_page_id', 'facebook_app_id', 'facebook_app_secret', 'facebook_api_url', 'facebook_api_version'],
-          'instagram': ['instagram_token', 'instagram_business_id', 'instagram_api_url', 'instagram_caption_length']
+          'instagram': ['instagram_token', 'instagram_business_id', 'instagram_api_url', 'instagram_caption_length'],
+          'linkedin': ['linkedin_access_token', 'linkedin_client_id', 'linkedin_client_secret', 'linkedin_refresh_token', 'linkedin_user_id', 'linkedin_urn'],
+          'snapchat': ['snapchat_access_token', 'snapchat_client_id', 'snapchat_client_secret', 'snapchat_refresh_token', 'snapchat_ad_account_id', 'snapchat_organization_id'],
+          'tiktok': ['tiktok_access_token', 'tiktok_client_id', 'tiktok_client_secret', 'tiktok_refresh_token', 'tiktok_business_account_id', 'tiktok_user_id']
         };
         
         const keysToDelete = credentialKeys[id as keyof typeof credentialKeys] || [];

@@ -26,6 +26,10 @@
     "db:seed:seo": "node scripts/seedSEO.cjs",
     "db:seed:emails": "node scripts/seedEmailLogs.js",
     "db:seed:cms": "node scripts/seedHeaderFooter.cjs && node scripts/seedAllPoliciesContent.cjs && node scripts/seedFAQContent.cjs && node scripts/seedContactContent.cjs && node scripts/seedLanguagesContent.cjs",
+    "seed:linkedin": "node scripts/seedLinkedInCredentials.js",
+    "seed:snapchat": "node scripts/seedSnapchatCredentials.js",
+    "seed:tiktok": "node scripts/seedTikTokCredentials.js",
+    "seed:all-platforms": "npm run seed:linkedin && npm run seed:snapchat && npm run seed:tiktok",
     "db:setup": "npm run db:migrate && npm run db:seed:config",
     "db:studio": "npx prisma studio",
     "db:generate": "npx prisma generate",
@@ -91,6 +95,7 @@
     "postcss": "^8.5.6",
     "prettier": "^3.4.2",
     "rollup-plugin-visualizer": "^6.0.5",
+    "sharp": "^0.34.5",
     "tailwindcss": "^4.1.18",
     "typescript": "~5.8.2",
     "vite": "^6.2.0"

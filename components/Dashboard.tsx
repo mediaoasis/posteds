@@ -124,6 +124,8 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, hasDNA, auth, userPla
         if (lower.includes('facebook')) return 'Facebook';
         if (lower.includes('instagram')) return 'Instagram';
         if (lower.includes('linkedin')) return 'LinkedIn';
+        if (lower.includes('tiktok')) return 'TikTok';
+        if (lower.includes('snapchat')) return 'Snapchat';
         if (lower.includes('youtube')) return 'YouTube';
         return platform; // Return original if no match
       };

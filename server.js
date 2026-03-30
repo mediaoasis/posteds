@@ -9,6 +9,9 @@ import path from 'path';
 import fs from 'fs/promises';
 import facebookTokenApi from './services/facebookTokenApi.js';
 import twitterProxyApi from './services/twitterProxyApi.js';
+import linkedinApi from './services/linkedinApi.js';
+import snapchatApi from './services/snapchatApi.js';
+import tiktokApi from './services/tiktokApi.js';
 import authApi from './services/authApi.js';
 import { PrismaClient } from '@prisma/client';
 import * as geminiServer from './services/gemini.server.js';
@@ -281,6 +284,18 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
+// TikTok Developer Site Verification (root path for older apps)
+app.get('/tiktok-developers-site-verification/', (req, res) => {
+  res.setHeader('Content-Type', 'text/plain');
+  res.send('tiktok-developers-site-verification=WiHIbAuwkYOthj1Rd1dSQNEsRP9J7wqe');
+});
+
+// TikTok Developer Site Verification (well-known path for new apps)
+app.get('/.well-known/tiktok-developers-verification.txt', (req, res) => {
+  res.setHeader('Content-Type', 'text/plain');
+  res.send('tiktok-developers-site-verification=fQTvLjVkqXQYiXShkzI5ZQoglGfModW9');
+});
+
 // Cache clear endpoint for CI/CD
 app.post('/api/cache/clear', async (req, res) => {
   try {
@@ -513,6 +528,9 @@ function requireAdmin(req, res, next) {
 
 app.use('/api', facebookTokenApi);
 app.use('/api', twitterProxyApi);
+app.use('/api', linkedinApi);
+app.use('/api', snapchatApi);
+app.use('/api', tiktokApi);
 app.use('/api', authApi);
 
 // Import rate limiter
@@ -1107,7 +1125,7 @@ app.post('/api/brand-dna', authenticateToken, async (req, res) => {
     // Deduct credits if userId is provided
     if (userId) {
       console.log(`💳 Processing Brand DNA with credits for user: ${userId}`);
-      const creditCost = 30; // Cost for Brand DNA analysis
+      const creditCost = CREDIT_COSTS.brandDNAAnalysis; // Cost for Brand DNA analysis
       
       // Check if user has enough credits
       const user = await prisma.user.findUnique({ where: { id: userId } });
@@ -1288,7 +1306,7 @@ app.post('/api/content-strategy', authenticateToken, async (req, res) => {
     
     // Deduct credits if userId is provided
     if (userId) {
-      const creditCost = 50; // Cost for Content Strategy generation
+      const creditCost = CREDIT_COSTS.contentStrategy; // Cost for Content Strategy generation
       
       // Check if user has enough credits
       const user = await prisma.user.findUnique({ where: { id: userId } });
@@ -1428,7 +1446,7 @@ app.post('/api/generate-post', authenticateToken, async (req, res) => {
     
     // Deduct credits if userId is provided
     if (userId) {
-      const creditCost = 30; // Cost for content generation
+      const creditCost = CREDIT_COSTS.generatePost; // Cost for content generation
       
       try {
         // Check if user has enough credits
@@ -1876,13 +1894,17 @@ app.post('/api/publish', authenticateToken, async (req, res) => {
           // Recalculate the same credit cost that was deducted
           const hasVideo = metadata?.videoUrl || metadata?.media?.includes('.mp4') || metadata?.media?.includes('.mov') || metadata?.media?.includes('.avi');
           const hasMedia = metadata?.imageUrl || metadata?.media || hasVideo;
+          const mediaAlreadyCharged = (metadata?.videoUrl && metadata.videoUrl.startsWith('/uploads/')) ||
+                                       (metadata?.imageUrl && metadata.imageUrl.startsWith('/uploads/'));
           let creditCost = CREDIT_COSTS.publishPost;
-          if (hasVideo) {
-            creditCost += CREDIT_COSTS.uploadVideo;
-          } else if (hasMedia) {
-            creditCost += CREDIT_COSTS.uploadImage;
+          if (!mediaAlreadyCharged) {
+            if (hasVideo) {
+              creditCost += CREDIT_COSTS.uploadVideo;
+            } else if (hasMedia) {
+              creditCost += CREDIT_COSTS.uploadImage;
+            }
           }
-          
+
           const balanceBefore = user.credits;
           const balanceAfter = user.credits + creditCost;
           
@@ -1982,13 +2004,19 @@ app.post('/api/publish', authenticateToken, async (req, res) => {
       // Detect if content includes video
       const hasVideo = metadata?.videoUrl || metadata?.media?.includes('.mp4') || metadata?.media?.includes('.mov') || metadata?.media?.includes('.avi');
       const hasMedia = metadata?.imageUrl || metadata?.media || hasVideo;
-      
+
+      // Check if media was already uploaded via /api/media/upload (local path = already charged)
+      const mediaAlreadyCharged = (metadata?.videoUrl && metadata.videoUrl.startsWith('/uploads/')) ||
+                                   (metadata?.imageUrl && metadata.imageUrl.startsWith('/uploads/'));
+
       // Calculate credit cost based on content type
       let creditCost = CREDIT_COSTS.publishPost; // Base publishing cost: 5 credits
-      if (hasVideo) {
-        creditCost += CREDIT_COSTS.uploadVideo; // Add 15 credits for video: total 20 credits
-      } else if (hasMedia) {
-        creditCost += CREDIT_COSTS.uploadImage; // Add 10 credits for image: total 15 credits
+      if (!mediaAlreadyCharged) {
+        if (hasVideo) {
+          creditCost += CREDIT_COSTS.uploadVideo; // Add 15 credits for video: total 20 credits
+        } else if (hasMedia) {
+          creditCost += CREDIT_COSTS.uploadImage; // Add 10 credits for image: total 15 credits
+        }
       }
       
       console.log(`📊 Publishing to ${platform}: ${hasVideo ? 'video' : hasMedia ? 'image' : 'text'} content, ${creditCost} credits`);
@@ -2175,7 +2203,7 @@ app.post('/api/monetization-plan', authenticateToken, async (req, res) => {
     
     // Deduct credits if userId is provided
     if (userId) {
-      const creditCost = 30; // Cost for Monetization Plan generation
+      const creditCost = CREDIT_COSTS.monetizationPlan; // Cost for Monetization Plan generation
       
       // Check if user has enough credits
       const user = await prisma.user.findUnique({ where: { id: userId } });
@@ -5385,6 +5413,9 @@ app.patch('/api/media/:id/use', authenticateToken, async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
+
+// Serve static files (public folder)
+app.use(express.static(path.join(process.cwd(), 'public')));
 
 // Serve uploaded files
 app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
